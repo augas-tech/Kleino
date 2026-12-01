@@ -52,8 +52,8 @@ base de datos; **no hay un backend aparte para el móvil**.
 ├── frontend/                   Web React + Vite (con Dockerfile y nginx.conf)
 ├── mobile/                     App React Native con Expo (Tarea 2)
 ├── Dockerfile                  Imagen de la API
-├── Jenkinsfile                 Pipeline de CI/CD
-└── .github/
+├── Jenkinsfile                 Pipeline de despliegue (Jenkins)
+└── .github/workflows/ci.yml    Pipeline de CI (GitHub Actions)
 ```
 
 ## Modelo de datos
@@ -85,7 +85,7 @@ Reglas de negocio validadas en el modelo `Reserva`:
 - **CORS:** gema `rack-cors`
 - **Web:** React 18, Vite, React Router y Tailwind CSS
 - **Móvil (Tarea 2):** React Native con Expo y React Navigation
-- **CI/CD:** Jenkins + Docker (sin GitHub Actions)
+- **CI/CD:** GitHub Actions (CI: lint, seguridad, tests y build) + Jenkins + Docker (despliegue desde `production`)
 
 ## Cómo correr en local
 
@@ -280,23 +280,39 @@ prueba.
 
 ## Tests, lint y seguridad
 
+Backend (raíz del repo):
+
 ```bash
-bin/rails test              # 25 tests
+bin/rails test              # 78 tests (Minitest)
 bin/rubocop                 # estilo (Omakase)
-bin/brakeman --no-pager     # vulnerabilidades en el código
-bin/bundler-audit           # vulnerabilidades en dependencias
+bin/brakeman --no-pager     # vulnerabilidades en el código Ruby
+bin/bundler-audit           # vulnerabilidades en dependencias (gems)
 ```
 
-Son los mismos chequeos que corre Jenkins en cada rama y PR. Con PostgreSQL en
-Docker:
+Web (`frontend/`):
+
+```bash
+npm run lint                # ESLint (flat config)
+npm audit --audit-level=high
+npm run build               # build de producción con Vite
+```
+
+Móvil (`mobile/`):
+
+```bash
+npm run lint                # ESLint
+npm test                    # 30 tests (Jest + React Native Testing Library)
+npm audit --audit-level=high
+```
+
+Son los mismos chequeos que corren **GitHub Actions** (`.github/workflows/ci.yml`)
+y Jenkins en cada push y Pull Request.
+
+Con PostgreSQL en Docker:
 
 ```bash
 DATABASE_URL=postgres://postgres:postgres@localhost:5433 bin/rails db:test:prepare test
 ```
-
-**Tests de la app móvil (Tarea 2, pendiente):** se ejecutarán con
-`cd mobile && npm test` (Jest y React Native Testing Library). El objetivo es
-un único comando documentado que corra los tests del backend y los del móvil.
 
 ## Docker
 
@@ -327,10 +343,24 @@ bundle. nginx sirve la SPA con fallback a `index.html` y expone `/health`.
 
 ## Despliegue y CI/CD
 
-- **`main`**: rama de integración. Todo entra por Pull Request; Jenkins corre
-  lint, seguridad y tests en cada rama y PR.
+- **`main`**: rama de integración. Todo entra por Pull Request.
 - **`production`**: lo que está desplegado. Se actualiza mergeando `main` en
   `production`; ese merge dispara el deploy.
+
+### Integración continua (GitHub Actions)
+
+Workflow `.github/workflows/ci.yml`, se ejecuta en **cada push y en cada Pull
+Request**. Tres jobs en paralelo:
+
+| Job | Qué corre |
+|---|---|
+| **Backend (Rails)** | `bundle install` (con caché) → `bin/rubocop` → `bin/brakeman` → `bin/bundler-audit` → `bin/rails test` (Postgres 16 como servicio) → `docker build` de la API |
+| **Web (React + Vite)** | `npm ci` → `npm run lint` (ESLint) → `npm audit --audit-level=high` → `npm run build` |
+| **Móvil (React Native)** | `npm ci` → `npm run lint` (ESLint) → `npm test` (Jest) → `npm audit --audit-level=high` |
+
+Si un job falla, el push/PR queda en rojo y no debería mergearse.
+
+### Despliegue (Jenkins)
 
 | Servicio | Contenedor (host) | URL pública |
 |---|---|---|
