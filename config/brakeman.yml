@@ -1,0 +1,9 @@
+# Configuracion de Brakeman (se lee automaticamente al correr bin/brakeman).
+#
+# Brakeman analiza codigo Ruby, pero al escanear el repo tambien encuentra los
+# scripts Ruby que vienen dentro de node_modules (por ejemplo los de CocoaPods
+# de React Native), que no forman parte de la aplicacion. Se excluyen para que
+# el informe de seguridad solo cubra codigo propio.
+---
+:skip_files:
+  - "mobile/node_modules/"
