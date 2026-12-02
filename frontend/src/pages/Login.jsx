@@ -40,7 +40,7 @@ export default function Login() {
           setError("Error al iniciar sesión. Intenta de nuevo.");
         }
       }
-    } catch (err) {
+    } catch {
       setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
     } finally {
       setLoading(false);
