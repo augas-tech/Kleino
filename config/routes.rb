@@ -9,6 +9,9 @@ Rails.application.routes.draw do
     member { patch :cancelar }
   end
 
+  # Panel de métricas (solo administradores, limitado a sus sedes).
+  resources :metricas, only: :index
+
   # Health check por defecto de Rails (200 si la app bootea sin excepciones).
   get "up" => "rails/health#show", as: :rails_health_check
 
