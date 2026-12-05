@@ -5,308 +5,343 @@ reuniones, laboratorios, canchas) sin depender de planillas de Excel, grupos
 de WhatsApp o correos cruzados. Permite ver disponibilidad, crear y cancelar
 reservas, y evita que dos personas reserven el mismo espacio a la misma hora.
 
-Proyecto del ramo **Computación Web y Móvil (INFO8)** (UTEM): Tarea 1
-(API y web) y Tarea 2 (aplicación móvil, roles y autorización).
+Proyecto del ramo **Computación Web y Móvil (INFO8)**, UTEM:
+Tarea 1 (API y web), Tarea 2 (app móvil, roles y autorización) y
+**Tarea 3 (evolución, calidad y DevOps)**.
+
+- Repositorio: <https://github.com/augas-tech/Kleino>
+- Web: <https://kleino.frubilarz.cl>
+- API: <https://apikleino.frubilarz.cl> (`/health`)
+
+## Problema que resuelve
+
+En universidades, coworks y organizaciones los espacios compartidos se
+reservan con Excel, cuadernos, WhatsApp o correo. Eso produce **dobles
+reservas**, falta de visibilidad, pérdida de tiempo y ninguna estadística de
+uso. Kleino centraliza la gestión con dos tipos de usuario:
+
+- **Administrador:** administra sus sedes y espacios y cancela reservas de sus espacios.
+- **Usuario registrado:** busca espacios, reserva, cancela y consulta sus reservas.
 
 ## Estado del proyecto
 
-Verificado directamente contra el repositorio al 22-11-2026.
+Verificado contra el repositorio (`main`, PR #39 mergeado) al 05-12-2026.
 
 | Área | Estado |
 |---|---|
-| Backend (Rails + API REST + PostgreSQL) | ✅ Listo |
-| Autenticación (registro, login, logout, sesión, recuperación de contraseña) | ✅ Listo, con límite de intentos (`rate_limit`) |
-| CRUD de Sedes, Espacios y Reservas | ✅ Listo, con validaciones y restricciones en BD |
-| Frontend web (React + Vite) en `frontend/` | ✅ Listo (PR #12) |
-| Datos de prueba (`db/seeds.rb`) | ✅ Listo (PR #10) |
-| Despliegue del frontend y dominios `apikleino` / `kleino` | ⏳ PR #23 en revisión |
-| `production` al día con `main` | ⏳ Pendiente de merge `main` → `production` |
-| **Tarea 2:** roles y autorización en la API | ⏳ Pendiente |
-| **Tarea 2:** autenticación por token para el móvil | ⏳ Pendiente |
-| **Tarea 2:** aplicación móvil (React Native) | ⏳ Pendiente |
-| **Tarea 2:** tests de autorización y tests móviles | ⏳ Pendiente |
+| API Rails + PostgreSQL, auth, CRUD de Sedes, Espacios y Reservas | ✅ |
+| Web React + Vite | ✅ |
+| Roles y autorización con Pundit (401/403) | ✅ (Tarea 2) |
+| Token Bearer para móvil | ✅ (Tarea 2) |
+| App móvil React Native (7 pantallas, flujo usuario y admin) | ✅ (Tarea 2) |
+| Tests: 78 backend (Minitest) + 30 móvil (Jest) | ✅ |
+| CI en GitHub Actions: lint, seguridad, tests y build (PR #39) | ✅ |
+| ESLint en web y móvil (PR #39) | ✅ |
+| Login web sincronizado con `AuthContext` (PR #38) | ✅ |
+| `production` al día con `main` | ⏳ Pendiente |
+| Funcionalidades avanzadas (≥ 2) | ⏳ En desarrollo |
+| Mejora arquitectónica documentada | ⏳ En desarrollo |
+| Optimización de performance medida con Postman (`docs/postman/`) | ⏳ En desarrollo |
+| Checklist de seguridad con evidencia (`docs/`) | ⏳ En desarrollo |
 
 ## Arquitectura
 
 ```
-React (Vite)  ──HTTP/JSON, cookie──┐
-   :5173                           ├──>  Rails 8.1 (API only)  ──>  PostgreSQL
-React Native (Expo) ──HTTP/JSON, token──┘          :3000
+React (Vite)  ──HTTP/JSON, cookie de sesión──┐
+  kleino.frubilarz.cl                         ├──>  Rails 8.1 (API only)  ──>  PostgreSQL
+React Native (Expo) ──HTTP/JSON, Bearer──────┘     apikleino.frubilarz.cl
 ```
 
 Es un **monorepo**: la API está en la raíz, la web en `frontend/` y la app
-móvil estará en `mobile/`. Web y móvil comparten el mismo backend y la misma
-base de datos; **no hay un backend aparte para el móvil**.
-
-- La **web** se autentica con una **sesión de cookie firmada `httponly`** (no
-  JWT): el navegador guarda un `session_id` que el backend valida en cada
-  petición. Por eso el frontend usa `fetch` con `credentials: "include"`.
-- El **móvil** usará un token en el encabezado `Authorization` (ver
-  "Aplicación móvil").
-- CORS está habilitado solo para orígenes explícitos y con `credentials: true`
-  (por eso no se puede usar `*`).
+móvil en `mobile/`. Web y móvil comparten el mismo backend y la misma base de
+datos; **no hay un backend aparte para el móvil**.
 
 ```
 .
-├── app/, config/, db/, test/   API Rails
-├── frontend/                   Web React + Vite (con Dockerfile y nginx.conf)
-├── mobile/                     App React Native con Expo (Tarea 2)
+├── app/, config/, db/, test/   API Rails (controllers, models, policies Pundit)
+├── frontend/                   Web React + Vite (Dockerfile, nginx.conf)
+├── mobile/                     App React Native con Expo (src/, __tests__/, eas.json)
 ├── Dockerfile                  Imagen de la API
 ├── Jenkinsfile                 Pipeline de despliegue (Jenkins)
 └── .github/workflows/ci.yml    Pipeline de CI (GitHub Actions)
 ```
 
-## Modelo de datos
-
-| Tabla | Columnas relevantes | Relaciones |
-|---|---|---|
-| `users` | `email_address` (único), `password_digest` | tiene muchas `sessions` y `reservas` |
-| `sessions` | `user_id`, `ip_address`, `user_agent` | pertenece a `user` |
-| `sedes` | `nombre` (obligatorio), `direccion` | tiene muchos `espacios` (no se puede borrar una sede con espacios) |
-| `espacios` | `nombre` (obligatorio), `tipo`, `capacidad` (> 0), `ubicacion`, `descripcion`, `estado` (`activo`/`inactivo`, default `activo`), `sede_id` | pertenece a `sede`, tiene muchas `reservas` (no se puede borrar un espacio con reservas) |
-| `reservas` | `user_id`, `espacio_id`, `fecha`, `hora_inicio`, `hora_fin`, `estado` (`pendiente`/`aprobada`/`rechazada`/`cancelada`/`completada`, default `pendiente`) | pertenece a `user` y a `espacio` |
-
-Reglas de negocio validadas en el modelo `Reserva`:
-
-- La fecha no puede ser en el pasado.
-- `hora_fin` debe ser posterior a `hora_inicio`.
-- **Sin solapamiento de horario**: no se puede crear una reserva para un
-  espacio si ya existe otra del mismo espacio y fecha cuyo rango de horas se
-  cruza con la nueva. Hay un índice en `(espacio_id, fecha)` para esa validación.
-
-> La tabla se llama `users` (no `usuarios`) porque así la genera el mecanismo
-> de autenticación nativo de Rails 8. `Sede` agrupa espacios por local o
-> edificio y se agregó como evolución del modelo propuesto en la Tarea 0.
+- **Web:** sesión con **cookie firmada** `session_id` (`httponly`, `SameSite=Lax`,
+  `secure` en producción). El frontend usa `fetch` con `credentials: "include"`.
+- **Móvil:** token **opaco** (`has_secure_token`, no es JWT) enviado en
+  `Authorization: Bearer <token>`. Se guarda con `expo-secure-store`; ante un
+  `401` la app lo borra y vuelve al login.
+- El concern `Authentication` resuelve la sesión por cookie **o** Bearer.
+- **CORS** solo para orígenes explícitos y con `credentials: true` (no se puede usar `*`).
 
 ## Stack tecnológico
 
-- **Backend:** Ruby 3.3.14, Ruby on Rails 8.1 (`api_only`), PostgreSQL
-- **Autenticación:** sesión con cookie firmada (web) y `bcrypt` para el hash de contraseña
-- **CORS:** gema `rack-cors`
-- **Web:** React 18, Vite, React Router y Tailwind CSS
-- **Móvil (Tarea 2):** React Native con Expo y React Navigation
-- **CI/CD:** GitHub Actions (CI: lint, seguridad, tests y build) + Jenkins + Docker (despliegue desde `production`)
+| Capa | Tecnología |
+|---|---|
+| Backend | Ruby 3.3.14, Rails 8.1 (`api_only`), Pundit, bcrypt, rack-cors, Puma + Thruster |
+| Base de datos | PostgreSQL |
+| Web | React 18, Vite, React Router, Tailwind CSS |
+| Móvil | Expo, React Native, React Navigation, `expo-secure-store` |
+| Tests | Minitest (backend), Jest + React Native Testing Library (móvil) |
+| Calidad y seguridad | RuboCop (Omakase), ESLint, Brakeman, bundler-audit, npm audit |
+| CI/CD | GitHub Actions (CI) + Jenkins + Docker (deploy desde `production`) |
+| Gestión | Jira (clave `SCRUM`, etiqueta `Kleino`) |
 
-## Cómo correr en local
+## Modelo de datos
 
-Requisitos: Ruby 3.3.14 (ver `.ruby-version`), PostgreSQL corriendo localmente
-(o una `DATABASE_URL` apuntando a uno), Bundler y Node.js LTS.
+| Tabla | Columnas relevantes | Reglas |
+|---|---|---|
+| `users` | `email_address` (único), `password_digest`, `rol` (default `usuario`) | CHECK `rol ∈ {usuario, administrador}`; contraseña ≥ 8 caracteres |
+| `sessions` | `user_id`, `ip_address`, `user_agent`, `token` (único) | Sirve a la cookie web y al Bearer móvil |
+| `sedes` | `nombre` (obligatorio), `direccion`, `propietario_id` → `users` | No se borra una sede con espacios |
+| `espacios` | `nombre`, `tipo`, `capacidad` (> 0), `ubicacion`, `descripcion`, `estado` (`activo`/`inactivo`), `sede_id`, `hora_apertura`, `hora_cierre` | CHECK de capacidad y de horario coherente; no se borra un espacio con reservas |
+| `reservas` | `user_id`, `espacio_id`, `fecha`, `hora_inicio`, `hora_fin`, `estado` (`pendiente`/`aprobada`/`rechazada`/`cancelada`/`completada`) | Índice `(espacio_id, fecha)` |
+
+Relaciones: `User 1─N Reserva N─1 Espacio N─1 Sede N─1 User (propietario)` y `User 1─N Session`.
+
+Reglas de negocio validadas en `Reserva`: fecha no pasada, `hora_fin` posterior a
+`hora_inicio`, espacio activo, dentro del horario del espacio y **sin solapamiento**
+con otra reserva del mismo espacio y fecha.
+
+> La tabla se llama `users` (no `usuarios`) porque así la genera la autenticación
+> nativa de Rails 8. `Sede` se agregó como evolución del modelo de la Tarea 0.
+
+## Roles y permisos
+
+La autorización se verifica **en la API** con Pundit (`verify_authorized`, deniega
+por defecto). Sin sesión o token: `401`. Sin permiso: `403`.
+
+| Acción | Administrador | Usuario registrado |
+|---|---|---|
+| Ver sedes | Sí | Sí |
+| Crear sede | Sí | 403 |
+| Editar o eliminar sede | Solo si es el propietario | 403 |
+| Ver espacios | Activos + todos los de **sus** sedes | Solo `activo` |
+| Crear espacio | Solo en sus sedes | 403 |
+| Editar o eliminar espacio | Solo de sus sedes | 403 |
+| Crear reserva | No (403) | Sí (espacio activo, en horario, sin solapamiento) |
+| Ver reservas | Las de los espacios de sus sedes | Solo las propias |
+| Editar o eliminar reserva | No | Solo las propias |
+| Cancelar reserva | Las de sus espacios | Las propias |
+| Sin sesión | 401 | 401 |
+
+El registro (`POST /registration`) crea **siempre** un usuario normal aunque se envíe `rol`.
+
+## API
+
+Convenciones: parámetros **planos** en JSON; `401 {"error":"Debes iniciar sesión"}`,
+`403 {"error":"No tienes permiso para realizar esta acción"}`,
+`404 {"error":"Recurso no encontrado"}`, `422 {"errors":[...]}` y `429` por exceso
+de intentos (login: 10 intentos cada 3 minutos).
+
+### Públicos
+
+| Método | Ruta | Notas |
+|---|---|---|
+| `POST` | `/registration` | `email_address`, `password`, `password_confirmation`. `201` / `422` |
+| `POST` | `/session` | Login. Con header `X-Client: mobile` responde `{user, token}` sin cookie |
+| `POST` / `GET` / `PATCH` | `/passwords`, `/passwords/:token/edit`, `/passwords/:token` | Recuperación de contraseña |
+| `GET` | `/health`, `/up` | Health checks (Jenkins) |
+
+### Con sesión (cookie o Bearer)
+
+| Método | Ruta | Notas |
+|---|---|---|
+| `GET` / `DELETE` | `/session` | Usuario actual (incluye `rol`) / logout |
+| `GET` / `POST` | `/sedes` | |
+| `GET` / `PATCH` / `PUT` / `DELETE` | `/sedes/:id` | Borrar falla `422` si tiene espacios |
+| `GET` / `POST` | `/espacios` | |
+| `GET` / `PATCH` / `PUT` / `DELETE` | `/espacios/:id` | Borrar falla `422` si tiene reservas |
+| `GET` / `POST` | `/reservas` | `GET` devuelve solo lo que el usuario puede ver |
+| `GET` / `PATCH` / `PUT` / `DELETE` | `/reservas/:id` | `422` si se solapa; `404` si es ajena |
+| `PATCH` | `/reservas/:id/cancelar` | Cancela una reserva |
+
+> `hora_inicio` y `hora_fin` se envían como `"HH:MM"`, pero la API los devuelve como
+> ISO con fecha ficticia (`2000-01-01T10:00:00.000Z`), que es como Rails serializa
+> columnas `time`. Al mostrarlos hay que quedarse con `HH:MM`.
+
+Ejemplos con `curl`:
+
+```bash
+curl -i -c jar -H "Content-Type: application/json" -d '{"email_address":"docente@kleino.cl","password":"<clave de seeds>"}' localhost:3000/session
+```
+
+```bash
+curl -i -b jar localhost:3000/espacios
+```
+
+Login como móvil (devuelve token):
+
+```bash
+curl -i -H "Content-Type: application/json" -H "X-Client: mobile" -d '{"email_address":"docente@kleino.cl","password":"<clave de seeds>"}' localhost:3000/session
+```
+
+## Aplicación web (`frontend/`)
+
+Rutas: `/` (landing), `/login`, `/register` y, bajo sesión, `/app`, `/app/sedes`,
+`/app/espacios` y `/app/reservas`. Cliente HTTP centralizado en `src/api.js`,
+estado de sesión en `context/AuthContext.jsx` y `ProtectedRoute` para las rutas
+privadas. Las acciones se muestran u ocultan según el rol.
+
+## Aplicación móvil (`mobile/`)
+
+Pantallas: Login, Espacios, EspacioDetalle, EspacioForm, ReservaForm,
+MisReservas y Perfil. Cliente HTTP centralizado en `src/api/client.js`
+(timeout de 10 s, header `X-Client: mobile`, Bearer y mensajes por 401/403/404/422/429).
+El administrador ve espacios inactivos, crea y edita espacios y cancela reservas de
+sus espacios. Más detalle en [`mobile/README.md`](mobile/README.md).
+
+## Instalación y ejecución (Ubuntu)
+
+Requisitos: Ruby 3.3.14 (`.ruby-version`), PostgreSQL, Bundler y Node.js 22.
 
 ### API
 
 ```bash
-bundle install
-bin/rails db:create db:migrate db:seed
-bin/rails server        # API en http://localhost:3000
+sudo apt install -y postgresql libpq-dev
 ```
-
-Si al correr `db:create` aparece `role "TU_USUARIO" does not exist`, Postgres
-no tiene un rol que coincida con tu usuario del sistema operativo. Se
-soluciona en Postgres, **no** editando `config/database.yml`:
 
 ```bash
 sudo -u postgres createuser -s TU_USUARIO_LINUX
 ```
 
-Con PostgreSQL en Docker (si no quieres instalarlo localmente):
+```bash
+bundle install
+```
+
+```bash
+bin/rails db:create db:migrate db:seed
+```
+
+```bash
+bin/rails server
+```
+
+La API queda en `http://localhost:3000`. Si `db:create` da `role "..." does not
+exist`, se arregla creando el rol en Postgres, **no** editando `config/database.yml`.
+
+PostgreSQL en Docker (opcional):
 
 ```bash
 docker run -d --name kleino-db -p 5433:5432 -e POSTGRES_PASSWORD=postgres postgres:16-alpine
-DATABASE_URL=postgres://postgres:postgres@localhost:5433 bin/rails db:create db:migrate db:seed
 ```
 
 ### Web
 
 ```bash
 cd frontend
-cp .env.example .env
-npm ci
-npm run dev             # web en http://localhost:5173
 ```
 
-Páginas: `/` (landing), `/login`, `/register`, y bajo sesión `/app`,
-`/app/sedes`, `/app/espacios` y `/app/reservas`.
+```bash
+cp .env.example .env
+```
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+Web en `http://localhost:5173`.
+
+### Móvil
+
+```bash
+cd mobile
+```
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env
+```
+
+```bash
+npx expo start -c
+```
+
+`EXPO_PUBLIC_API_URL`: `http://10.0.2.2:3000` (emulador Android), `http://IP_DEL_PC:3000`
+(teléfono en la misma WiFi, con `bin/rails server -b 0.0.0.0`) o
+`https://apikleino.frubilarz.cl` (producción).
 
 ## Variables de entorno
 
 | Variable | Dónde | Para qué | Valor en local |
 |---|---|---|---|
-| `DATABASE_URL` | API | Conexión a PostgreSQL | No hace falta si Postgres corre local con tu rol de usuario |
+| `DATABASE_URL` | API | Conexión a PostgreSQL | No hace falta si Postgres corre local con tu rol |
 | `RAILS_MASTER_KEY` | API | Descifra `config/credentials` | Contenido de `config/master.key` (no se commitea) |
-| `CORS_ORIGINS` | API | Orígenes web permitidos, separados por coma | Por defecto `http://localhost:5173`, `:5174` y `127.0.0.1` equivalentes |
-| `VITE_API_URL` | Web | URL de la API (Vite la incrusta al compilar) | `http://localhost:3000` (ver `frontend/.env.example`) |
-| `EXPO_PUBLIC_API_URL` | Móvil | URL de la API (Tarea 2) | `http://10.0.2.2:3000` en el emulador de Android |
+| `CORS_ORIGINS` | API | Orígenes web permitidos, separados por coma | Por defecto `http://localhost:5173` y `:5174` |
+| `VITE_API_URL` | Web | URL de la API (Vite la incrusta al compilar) | `http://localhost:3000` (`frontend/.env.example`) |
+| `EXPO_PUBLIC_API_URL` | Móvil | URL de la API | `http://10.0.2.2:3000` (`mobile/.env.example`) |
 
-## Endpoints de la API
-
-Convenciones generales:
-
-- Los parámetros van **planos** en el body JSON (`{"nombre": "..."}`, no
-  `{"espacio": {"nombre": "..."}}`).
-- Sin sesión iniciada, cualquier endpoint (salvo los públicos) responde
-  `401 {"error": "Debes iniciar sesión"}`.
-- Un recurso que no existe responde `404 {"error": "Recurso no encontrado"}`.
-- Un error de validación responde `422 {"errors": ["mensaje", "mensaje"]}`.
-- Demasiados intentos en login, registro o recuperación responde `429`.
-
-### Públicos (no requieren sesión)
-
-| Método | Ruta | Body | Respuesta |
-|---|---|---|---|
-| `POST` | `/registration` | `email_address`, `password`, `password_confirmation` | `201 {"user": {...}}` / `422` |
-| `POST` | `/session` | `email_address`, `password` | `201 {"user": {...}}` / `401` |
-| `POST` | `/passwords` | `email_address` | `200` (siempre, no revela si el correo existe) |
-| `GET` | `/passwords/:token/edit` | — | `200 {"valid": true}` / `422` si el token expiró |
-| `PATCH` / `PUT` | `/passwords/:token` | `password`, `password_confirmation` | `200` / `422` |
-| `GET` | `/health` | — | `200 {"status": "ok", ...}` (usado por Jenkins) |
-| `GET` | `/up` | — | Health check por defecto de Rails |
-
-### Con sesión iniciada
-
-| Método | Ruta | Body | Notas |
-|---|---|---|---|
-| `GET` | `/session` | — | Usuario actual (`{"user": {"id", "email_address"}}`); sirve para saber si hay sesión al abrir la app |
-| `DELETE` | `/session` | — | Logout, `204` |
-| `GET` / `POST` | `/sedes` | `nombre`, `direccion` | — |
-| `GET` / `PATCH` / `PUT` / `DELETE` | `/sedes/:id` | idem | Borrar falla `422` si la sede tiene espacios |
-| `GET` / `POST` | `/espacios` | `nombre`, `tipo`, `capacidad`, `ubicacion`, `descripcion`, `estado`, `sede_id` | — |
-| `GET` / `PATCH` / `PUT` / `DELETE` | `/espacios/:id` | idem | Borrar falla `422` si el espacio tiene reservas |
-| `GET` / `POST` | `/reservas` | `espacio_id`, `fecha`, `hora_inicio`, `hora_fin` | `GET` devuelve solo las reservas del usuario en sesión; `user_id` lo asigna el backend |
-| `GET` / `PATCH` / `PUT` / `DELETE` | `/reservas/:id` | idem | Falla `422` si el horario se solapa; `404` si la reserva es de otro usuario |
-
-> `hora_inicio` y `hora_fin` se envían como `"HH:MM"`, pero la API los devuelve
-> como string ISO con una fecha ficticia (ej. `"2000-01-01T10:00:00.000Z"`),
-> que es como Rails serializa las columnas de tipo `time`. Al mostrarlos hay
-> que quedarse solo con la parte `HH:MM`.
-
-Ejemplo con `curl`:
-
-```bash
-# Iniciar sesión con el usuario de prueba (guarda la cookie en el archivo "jar")
-curl -i -c jar -H "Content-Type: application/json" \
-  -d '{"email_address":"docente@kleino.cl","password":"kleino2026"}' \
-  localhost:3000/session
-
-# Listar espacios (usando la cookie guardada)
-curl -i -b jar localhost:3000/espacios
-```
-
-## Aplicación móvil (Tarea 2)
-
-App React Native creada con **Expo**, que consume la misma API Rails. Se
-desarrollará en `mobile/`.
-
-**Pantallas previstas:**
-
-| Pantalla | Qué hace |
-|---|---|
-| Login | Inicia sesión contra la API y guarda el token de forma segura |
-| Espacios | Lista los espacios activos |
-| Detalle de espacio | Muestra la información completa y permite reservar |
-| Reserva | Formulario para crear o editar una reserva |
-| Mis reservas | Lista, edita y cancela las reservas propias |
-
-**Requisitos:** Node.js LTS, Android Studio (SDK y emulador) o un teléfono con
-Expo Go.
-
-**Ejecución:**
-
-```bash
-cd mobile
-npm install
-cp .env.example .env    # definir EXPO_PUBLIC_API_URL
-npx expo start          # presionar "a" para abrir el emulador de Android
-```
-
-Para que el emulador llegue a la API local, esta debe escuchar en todas las
-interfaces y la URL usa la dirección especial del emulador:
-
-```bash
-bin/rails server -b 0.0.0.0
-```
-
-`EXPO_PUBLIC_API_URL=http://10.0.2.2:3000`. Desde un teléfono real se usa la
-IP del computador en la red local o la URL de producción.
-
-**Autenticación móvil (prevista):** el móvil no usa la cookie de la web. La API
-entregará un token al iniciar sesión (cuando la petición traiga el encabezado
-`X-Client: mobile`) y la app lo enviará en `Authorization: Bearer <token>`.
-El token se guarda con `expo-secure-store` (Keychain en iOS, Keystore en
-Android), nunca en texto plano. Ante un `401`, la app borra el token y vuelve
-al login.
-
-## Roles y autorización (Tarea 2)
-
-**Estado actual:** todavía no hay roles. Hoy cualquier usuario con sesión puede
-crear, editar y borrar sedes y espacios. Las reservas ya están limitadas a su
-dueño: un usuario solo ve y modifica las suyas (y las ajenas responden `404`).
-
-**Diseño previsto:**
-
-- **Administrador:** habilita y administra **sus propias** salas. Es el dueño de
-  las sedes que crea y, por lo tanto, de los espacios dentro de ellas.
-  "Habilitar" un espacio es cambiar su `estado` (`activo` / `inactivo`).
-- **Usuario registrado:** reserva los espacios activos y gestiona sus propias
-  reservas.
-- El rol se guarda en `users.rol` (migración), con `usuario` por defecto.
-- La autorización se verifica **en la API** con Pundit (no solo ocultando
-  botones en la web o en la app). Sin sesión o token: `401`; sin permiso: `403`.
-
-**Matriz de permisos prevista:**
-
-| Acción | Administrador | Usuario registrado |
-|---|---|---|
-| Ver espacios activos | Sí | Sí |
-| Ver sus propios espacios (incluidos los inactivos) | Sí | No aplica |
-| Crear una sede o un espacio | Sí | No (403) |
-| Editar, habilitar, deshabilitar o eliminar sedes y espacios | Solo los propios | No (403) |
-| Crear una reserva | No | Sí, en espacios activos |
-| Ver reservas | Las de sus espacios | Solo las propias |
-| Editar o cancelar una reserva | Cancelar las de sus espacios | Solo las propias |
-| Cualquier acción sin sesión | 401 | 401 |
+Los archivos `.env` están en `.gitignore`; solo se versionan los `.env.example`.
 
 ## Usuarios de prueba
 
-`bin/rails db:seed` es idempotente (se puede repetir sin duplicar datos) y crea:
+`bin/rails db:seed` es idempotente y crea:
 
-| Rol | Correo | Contraseña |
-|---|---|---|
-| Usuario registrado | `docente@kleino.cl` | `kleino2026` |
-| Administrador | se agrega con la migración de roles (Tarea 2) | — |
+| Rol | Correo |
+|---|---|
+| Administrador | `admin@kleino.cl` |
+| Usuario registrado | `docente@kleino.cl` |
 
-También crea la sede "Sede Central", dos espacios de ejemplo ("Sala de
-Reuniones A" y "Cancha Techada") y dos reservas. Son credenciales solo de
-prueba.
+La clave de ambos está en `db/seeds.rb`. También crea "Sede Central" (propietario:
+admin), "Sala de Reuniones A", "Cancha Techada" (08:00 a 20:00) y dos reservas de
+ejemplo. Son credenciales **solo de prueba**.
 
 ## Tests, lint y seguridad
 
-Backend (raíz del repo):
+Los mismos chequeos corren en CI.
+
+Backend (raíz):
 
 ```bash
-bin/rails test              # 78 tests (Minitest)
-bin/rubocop                 # estilo (Omakase)
-bin/brakeman --no-pager     # vulnerabilidades en el código Ruby
-bin/bundler-audit           # vulnerabilidades en dependencias (gems)
+bin/rails test
+```
+
+```bash
+bin/rubocop
+```
+
+```bash
+bin/brakeman --no-pager
+```
+
+```bash
+bin/bundler-audit
 ```
 
 Web (`frontend/`):
 
 ```bash
-npm run lint                # ESLint (flat config)
+npm run lint
+```
+
+```bash
 npm audit --audit-level=high
-npm run build               # build de producción con Vite
+```
+
+```bash
+npm run build
 ```
 
 Móvil (`mobile/`):
 
 ```bash
-npm run lint                # ESLint
-npm test                    # 30 tests (Jest + React Native Testing Library)
-npm audit --audit-level=high
+npm run lint
 ```
 
-Son los mismos chequeos que corren **GitHub Actions** (`.github/workflows/ci.yml`)
-y Jenkins en cada push y Pull Request.
+```bash
+npm test
+```
+
+```bash
+npm audit --audit-level=high
+```
 
 Con PostgreSQL en Docker:
 
@@ -314,107 +349,123 @@ Con PostgreSQL en Docker:
 DATABASE_URL=postgres://postgres:postgres@localhost:5433 bin/rails db:test:prepare test
 ```
 
-## Docker
-
-**API:**
-
-```bash
-docker build -t kleino .
-docker run -d --name kleino -p 3000:80 \
-  -e RAILS_MASTER_KEY=<contenido de config/master.key> \
-  -e DATABASE_URL=postgres://user:pass@host:5432/kleino_production \
-  -e CORS_ORIGINS=http://localhost:5173 \
-  kleino
-```
-
-El contenedor escucha en el puerto **80** (Thruster delante de Puma). Al
-arrancar, `bin/docker-entrypoint` ejecuta `rails db:prepare` (crea las bases y
-corre las migraciones) antes de levantar el servidor.
-
-**Web** (imagen en dos etapas: `node:22-alpine` compila y `nginx` sirve):
-
-```bash
-docker build --build-arg VITE_API_URL=http://localhost:3000 -t kleino-frontend frontend/
-docker run -d -p 5173:80 --name kleino-frontend kleino-frontend
-```
-
-`VITE_API_URL` se fija en el momento del build porque Vite la incrusta en el
-bundle. nginx sirve la SPA con fallback a `index.html` y expone `/health`.
-
-## Despliegue y CI/CD
-
-- **`main`**: rama de integración. Todo entra por Pull Request.
-- **`production`**: lo que está desplegado. Se actualiza mergeando `main` en
-  `production`; ese merge dispara el deploy.
+## CI/CD
 
 ### Integración continua (GitHub Actions)
 
 Workflow `.github/workflows/ci.yml`, se ejecuta en **cada push y en cada Pull
-Request**. Tres jobs en paralelo:
+Request** (cancela la ejecución anterior si se empuja de nuevo a la misma rama).
 
-| Job | Qué corre |
+| Job | Etapas |
 |---|---|
-| **Backend (Rails)** | `bundle install` (con caché) → `bin/rubocop` → `bin/brakeman` → `bin/bundler-audit` → `bin/rails test` (Postgres 16 como servicio) → `docker build` de la API |
-| **Web (React + Vite)** | `npm ci` → `npm run lint` (ESLint) → `npm audit --audit-level=high` → `npm run build` |
-| **Móvil (React Native)** | `npm ci` → `npm run lint` (ESLint) → `npm test` (Jest) → `npm audit --audit-level=high` |
+| **Backend (Rails)** | Instalar Ruby y gems (con caché) → RuboCop → Brakeman → bundler-audit → `db:test:prepare` → `bin/rails test` (Postgres 16 como servicio) → `docker build` de la API |
+| **Web (React + Vite)** | `npm ci` → ESLint → `npm audit --audit-level=high` → `npm run build` |
+| **Móvil (React Native)** | `npm ci` → ESLint → Jest → `npm audit --audit-level=high` |
 
-Si un job falla, el push/PR queda en rojo y no debería mergearse.
+Si un job falla, el push o PR queda en rojo y no se mergea. Dependabot
+(`.github/dependabot.yml`) abre PRs de actualización de dependencias; se mergean
+solo con CI en verde.
 
-### Despliegue (Jenkins)
+### Despliegue (Jenkins + Docker)
 
 | Servicio | Contenedor (host) | URL pública |
 |---|---|---|
 | API | `127.0.0.1:4102` | <https://apikleino.frubilarz.cl> |
 | Web | `127.0.0.1:4105` | <https://kleino.frubilarz.cl> |
 
-Job: <https://jenkins.frubilarz.cl/job/kleino/> (Multibranch Pipeline; cada
-rama y PR obtiene su propio pipeline a partir del `Jenkinsfile`).
+Job: <https://jenkins.frubilarz.cl/job/kleino/> (Multibranch Pipeline).
 
-En **todas las ramas**: Checkout → Test DB (Postgres efímero) →
-**Backend: Build & Test** (Install deps, Lint, Security, Test) →
-**Backend: Build image** → **Frontend: Build image**.
+- **`main`**: rama de integración; todo entra por Pull Request.
+- **`production`**: lo desplegado. Se actualiza mergeando `main` en `production`.
+- En todas las ramas Jenkins corre: Checkout → Test DB (Postgres efímero) →
+  Install deps → RuboCop → Brakeman + bundler-audit → tests → build de imagen
+  de API y de web.
+- Solo en `production`: Backend Deploy → Health Check (espera hasta 180 s a
+  `/health`) → Frontend Deploy → Health Check.
 
-Solo en **`production`**, además: **Backend: Deploy** → **Backend: Health
-Check** (espera hasta 180 s a que `/health` responda `200`) →
-**Frontend: Deploy** → **Frontend: Health Check**. En el despliegue, la API
-recibe `CORS_ORIGINS` con el origen de la web.
+Credenciales que Jenkins necesita para el deploy: `kleino-rails-master-key`
+(contenido de `config/master.key`) y `kleino-database-url` (`postgres://user:pass@host:5432`).
 
-Credenciales que Jenkins necesita para el stage de deploy (no se necesitan
-para el resto de las etapas):
+### Docker
 
-| ID en Jenkins | Contenido |
+API (el contenedor escucha en el puerto 80; `bin/docker-entrypoint` corre `rails db:prepare`):
+
+```bash
+docker build -t kleino .
+```
+
+```bash
+docker run -d --name kleino -p 3000:80 -e RAILS_MASTER_KEY=<master.key> -e DATABASE_URL=postgres://user:pass@host:5432/kleino_production -e CORS_ORIGINS=http://localhost:5173 kleino
+```
+
+Web (`node:22-alpine` compila y `nginx` sirve; `VITE_API_URL` se fija al compilar):
+
+```bash
+docker build --build-arg VITE_API_URL=http://localhost:3000 -t kleino-frontend frontend/
+```
+
+```bash
+docker run -d -p 5173:80 --name kleino-frontend kleino-frontend
+```
+
+## Seguridad
+
+- Secretos fuera del repo: `config/master.key` y `.env*` ignorados; `credentials.yml.enc` va cifrado.
+- Configuración por variables de entorno o Rails credentials.
+- Validación de entrada: `params.permit` en cada controller, validaciones de modelo y CHECK constraints en PostgreSQL.
+- Autenticación: `bcrypt`, cookie firmada `httponly`/`SameSite`/`secure`, Bearer guardado en SecureStore, límite de intentos en login.
+- Autorización por rol y propietario con Pundit.
+- Endpoints protegidos por defecto (solo se abren con `allow_unauthenticated_access`).
+- HTTPS en producción (`force_ssl`, Nginx + Certbot).
+- Análisis automático en CI: Brakeman, bundler-audit y `npm audit`.
+
+## Evolución de la Tarea 3
+
+Estas secciones se completan a medida que se mergean los PR correspondientes.
+
+### Funcionalidades avanzadas
+
+_Pendiente de definir e implementar (≥ 2, en web, API y móvil cuando aplique)._
+
+### Mejora arquitectónica
+
+_Pendiente. Formato: Problema → Situación inicial → Solución aplicada (PR) → Beneficios._
+
+### Optimización de performance
+
+_Pendiente. Formato: Problema → Análisis → Solución → Resultado, con la colección de
+Postman (≥ 30 iteraciones, antes y después) en `docs/postman/`._
+
+## Decisiones técnicas
+
+| Decisión | Justificación |
 |---|---|
-| `kleino-rails-master-key` | Contenido de `config/master.key` |
-| `kleino-database-url` | `postgres://user:pass@host:5432` |
+| Rails `api_only` + React + Expo sobre una sola API | Un backend único para web y móvil; contrato JSON compartido |
+| Cookie firmada (web) + Bearer opaco (móvil) | Es lo nativo de Rails 8; `httponly` mitiga XSS; el móvil no maneja cookies |
+| No usar JWT | El token opaco en tabla `sessions` se puede revocar y evita firmar/expirar JWT a mano |
+| Pundit con `verify_authorized` | Autorización en la API, denegar por defecto, scopes por rol y propiedad |
+| `User` y no `Usuario` | Lo genera así el generador de auth de Rails |
+| Entidad `Sede` con `propietario_id` | Agrupa espacios y define la propiedad del administrador |
+| CHECK constraints y FK en PostgreSQL | La integridad no depende solo del modelo Rails |
+| CORS con orígenes explícitos | Con cookies, `*` no es válido |
+| `/health` sin autenticación | Los health checks de Jenkins corren sin sesión |
+| Merge commit (no Squash) | Conserva la evidencia de trabajo progresivo |
+| GitHub Actions para CI y Jenkins para deploy | CI estándar visible en cada PR; Jenkins es la infraestructura provista por el curso |
 
 ## Flujo de trabajo con Git
 
-- Nunca se trabaja directo en `main`. Cada tarjeta del tablero de Jira tiene su
-  rama: `feature/SCRUM-XX-nombre` (también `fix/`, `test/`, `docs/` y `chore/`).
-- Commits pequeños y descriptivos con formato `tipo(área): descripción`, por
-  ejemplo `feat(roles): agrega columna rol a users`.
-- Todo cambio entra por Pull Request, revisado por alguien **distinto** al autor.
-- Al mergear se usa **"Create a merge commit"** (no Squash), para conservar la
-  evidencia de trabajo progresivo.
-- No se borra una rama mientras otro PR dependa de ella.
+- Nunca se trabaja directo en `main`. Cada tarjeta de Jira tiene su rama:
+  `feature/SCRUM-XX-nombre` (también `fix/`, `test/`, `docs/`, `chore/`, `ci/`).
+- Commits pequeños con formato `tipo(área): descripción`, por ejemplo
+  `feat(roles): agrega columna rol a users`.
+- Todo cambio entra por Pull Request, revisado por alguien **distinto** al autor y con CI en verde.
+- Al mergear se usa **"Create a merge commit"**.
 - Tablero Jira con las columnas Backlog, Desarrollo, En revisión y Master.
 
 ## Equipo
 
-| Integrante | Tarea 1 | Tarea 2 |
-|---|---|---|
-| Diego Pérez | Tech Lead | Software Engineer |
-| Agustín Ugas | Software Engineer | Tech Lead |
-| Felipe Cruz | Software Engineer | Software Engineer |
-
-## Pendientes de la Tarea 2
-
-- [ ] Mergear el PR #23 (frontend en Jenkins y dominios) y luego `main` → `production`.
-- [ ] Rol de usuario (migración) y usuario administrador en los seeds.
-- [ ] Dueño de las sedes y autorización con Pundit (401 y 403).
-- [ ] Web con acciones visibles según el rol.
-- [ ] Autenticación por token para el móvil.
-- [ ] App móvil en `mobile/` con al menos 4 pantallas y un flujo completo.
-- [ ] Tests de autorización (backend) y al menos 3 tests móviles.
-- [ ] Comando único para ejecutar todos los tests.
-- [ ] Video de demostración (3 a 5 minutos).
+| Integrante | Tarea 1 | Tarea 2 | Tarea 3 |
+|---|---|---|---|
+| Diego Pérez | Tech Lead | Software Engineer | Software Engineer |
+| Agustín Ugas | Software Engineer | Tech Lead | Software Engineer |
+| Felipe Cruz | Software Engineer | Software Engineer | Tech Lead |
