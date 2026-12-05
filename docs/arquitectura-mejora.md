@@ -70,7 +70,7 @@ def sin_solapamiento
 end
 ```
 
-**PR que implementa esta mejora:** COMPLETAR (link al Pull Request).
+**PR que implementa esta mejora:** https://github.com/augas-tech/Kleino/pull/43.
 
 ## 4. Beneficios
 
