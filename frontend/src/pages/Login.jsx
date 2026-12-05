@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import Navbar from "../components/shared/Navbar.jsx";
 
 export default function Login() {
@@ -7,6 +8,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -15,33 +17,16 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/session`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include", // OBLIGATORIO: para que el navegador envíe la cookie de sesión a Rails
-        body: JSON.stringify({
-          email_address: email, // Rails 8 usa 'email_address' por defecto
-          password: password,
-        }),
-      });
-
-      if (response.ok) {
-        // Login exitoso: redirigir al dashboard o página principal
-        navigate("/app"); 
+      // El login vive en AuthContext: ademas de crear la sesion en la API,
+      // actualiza el usuario del contexto para que ProtectedRoute deje pasar.
+      await login(email, password);
+      navigate("/app");
+    } catch (err) {
+      if (err instanceof TypeError) {
+        setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
       } else {
-        const data = await response.json().catch(() => ({}));
-        if (response.status === 401) {
-          setError("Email o contraseña incorrectos");
-        } else if (response.status === 422) {
-          setError(data.errors?.join(", ") || "Datos inválidos");
-        } else {
-          setError("Error al iniciar sesión. Intenta de nuevo.");
-        }
+        setError(err.message || "Error al iniciar sesión. Intenta de nuevo.");
       }
-    } catch {
-      setError("No se pudo conectar con el servidor. Verifica que el backend esté corriendo.");
     } finally {
       setLoading(false);
     }

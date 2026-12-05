@@ -22,7 +22,12 @@ export function AuthProvider({ children }) {
       credentials: "include",
       body: JSON.stringify({ email_address: email, password }),
     });
-    if (!res.ok) throw new Error("Email o contraseña incorrectos");
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new Error("Email o contraseña incorrectos");
+      if (res.status === 422) throw new Error(data?.errors?.join(", ") || "Datos inválidos");
+      throw new Error("Error al iniciar sesión. Intenta de nuevo.");
+    }
     const data = await res.json();
     setUser(data?.user ?? data);
     return data;
