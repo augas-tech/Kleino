@@ -56,12 +56,14 @@ class Reserva < ApplicationRecord
     return unless ocupa_cupo?
     return if espacio_id.blank? || fecha.blank? || hora_inicio.blank? || hora_fin.blank?
 
-    conflicto = Reserva.where(espacio_id: espacio_id, fecha: fecha)
-                        .where.not(id: id)
-                        .where.not(estado: ESTADOS_SIN_CUPO)
-                        .where("hora_inicio < ? AND hora_fin > ?", hora_fin, hora_inicio)
-                        .exists?
+    ocupado = Reservas::DisponibilidadQuery.new(
+      espacio_id: espacio_id,
+      fecha: fecha,
+      hora_inicio: hora_inicio,
+      hora_fin: hora_fin,
+      excluir_id: id
+    ).ocupado?
 
-    errors.add(:base, "el espacio ya está reservado en ese horario") if conflicto
+    errors.add(:base, "el espacio ya está reservado en ese horario") if ocupado
   end
 end

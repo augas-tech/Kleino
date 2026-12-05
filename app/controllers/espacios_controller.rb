@@ -4,7 +4,7 @@ class EspaciosController < ApplicationController
   after_action :verify_policy_scoped, only: :index
 
   def index
-    render json: policy_scope(Espacio).order(:nombre)
+    render json: Espacios::BuscarQuery.new(policy_scope(Espacio)).call
   end
 
   def show
