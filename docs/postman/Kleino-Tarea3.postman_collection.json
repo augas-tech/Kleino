@@ -247,6 +247,58 @@
           }
         },
         {
+          "name": "GET /reservas con paginación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /reservas paginado responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Devuelve 20 reservas\", function () {",
+                  "  pm.expect(pm.response.json().length).to.be.at.most(20);",
+                  "});",
+                  "",
+                  "pm.test(\"Informa el total por header\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"X-Total-Count\")).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservas?page=1&per_page=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservas"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "GET /espacios disponibles por fecha",
           "event": [
             {
