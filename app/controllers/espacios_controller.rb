@@ -6,7 +6,7 @@ class EspaciosController < ApplicationController
   after_action :verify_policy_scoped, only: :index
 
   def index
-    espacios = Espacios::BuscarQuery.new(policy_scope(Espacio), params.permit(*FILTROS)).call
+    espacios = Espacios::BuscarQuery.new(policy_scope(Espacio), params.slice(*FILTROS)).call
     render json: paginar(espacios)
   end
 
