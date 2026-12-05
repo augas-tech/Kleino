@@ -2,10 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import EspacioDetalleScreen from "../src/screens/EspacioDetalleScreen";
 import EspaciosScreen from "../src/screens/EspaciosScreen";
 import { useAuth } from "../src/auth/AuthContext";
-import { getEspacios } from "../src/api/espacios";
+import { buscarEspacios } from "../src/api/espacios";
 
 jest.mock("../src/auth/AuthContext", () => ({ useAuth: jest.fn() }));
-jest.mock("../src/api/espacios", () => ({ getEspacios: jest.fn() }));
+jest.mock("../src/api/espacios", () => ({ getEspacios: jest.fn(), buscarEspacios: jest.fn() }));
 jest.mock("@react-navigation/native", () => ({
   useFocusEffect: (cb) => require("react").useEffect(cb, [cb]),
 }));
@@ -45,7 +45,7 @@ describe("acciones según el rol", () => {
 
   test("el usuario ve solo espacios activos y no puede crear", async () => {
     useAuth.mockReturnValue({ esAdmin: false });
-    getEspacios.mockResolvedValue([activo, inactivo]);
+    buscarEspacios.mockResolvedValue({ data: [activo], total: 1 });
     await render(<EspaciosScreen navigation={nav()} />);
     expect(await screen.findByText("Sala A")).toBeTruthy();
     expect(screen.queryByText("Lab B")).toBeNull();
@@ -54,7 +54,7 @@ describe("acciones según el rol", () => {
 
   test("el admin ve los inactivos y el botón de crear", async () => {
     useAuth.mockReturnValue({ esAdmin: true });
-    getEspacios.mockResolvedValue([activo, inactivo]);
+    buscarEspacios.mockResolvedValue({ data: [activo, inactivo], total: 2 });
     await render(<EspaciosScreen navigation={nav()} />);
     expect(await screen.findByText("Lab B")).toBeTruthy();
     expect(screen.getByText("+ Nuevo espacio")).toBeTruthy();

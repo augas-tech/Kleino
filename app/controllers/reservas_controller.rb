@@ -4,7 +4,7 @@ class ReservasController < ApplicationController
   after_action :verify_policy_scoped, only: :index
 
   def index
-    render json: policy_scope(Reserva).order(fecha: :desc)
+    render json: paginar(policy_scope(Reserva).order(fecha: :desc))
   end
 
   def show
