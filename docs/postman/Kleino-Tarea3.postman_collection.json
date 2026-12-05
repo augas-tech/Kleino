@@ -1,0 +1,426 @@
+{
+  "info": {
+    "_postman_id": "b7e6f2a0-2470-4c1a-9f2e-0d6a5c9b2470",
+    "name": "Kleino — Tarea 3 (Performance)",
+    "description": "Colección para medir el rendimiento de la API de Kleino antes y después de las optimizaciones de la Tarea 3.\n\nCada carpeta incluye el login como primer request: usa POST /session con el header X-Client: mobile para recibir un token Bearer, lo guarda en la variable de colección {{token}} y el resto de requests lo reutilizan.\n\nPara la medición ANTES ejecutar la carpeta '01 · Medición base (ANTES)' con el Collection Runner (mínimo 30 iteraciones). La carpeta '02 · Medición después' se ejecuta cuando existan los endpoints de los PR 2 y 3.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 · Medición base (ANTES)",
+      "description": "Ejecutar esta carpeta completa con el Collection Runner (mínimo 30 iteraciones) antes de mergear cualquier optimización.",
+      "item": [
+        {
+          "name": "Login (guarda token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login exitoso (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test(\"Devuelve token para el móvil\", function () {",
+                  "  pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "",
+                  "if (data.token) {",
+                  "  pm.collectionVariables.set(\"token\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client",
+                "value": "mobile"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email_address\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "session"
+              ]
+            },
+            "description": "Autentica al usuario de volumen y guarda el token Bearer en {{token}}."
+          }
+        },
+        {
+          "name": "GET /espacios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /espacios responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set(\"totalEspacios\", Array.isArray(data) ? data.length : 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/espacios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "espacios"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /reservas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /reservas responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set(\"totalReservas\", Array.isArray(data) ? data.length : 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservas"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Medición después (PR 2 y PR 3)",
+      "description": "Estos requests todavía no existen en main. Se ejecutan después de mergear el PR 2 (filtros + paginación) y el PR 3 (métricas).",
+      "item": [
+        {
+          "name": "Login (guarda token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login exitoso (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "if (data.token) {",
+                  "  pm.collectionVariables.set(\"token\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client",
+                "value": "mobile"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email_address\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "session"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /espacios con filtros y paginación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /espacios filtrado responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/espacios?page=1&per_page=20&q=sala&tipo=sala_reunion&capacidad_min=4",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "espacios"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                },
+                {
+                  "key": "q",
+                  "value": "sala"
+                },
+                {
+                  "key": "tipo",
+                  "value": "sala_reunion"
+                },
+                {
+                  "key": "capacidad_min",
+                  "value": "4"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /reservas con paginación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /reservas paginado responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Devuelve 20 reservas\", function () {",
+                  "  pm.expect(pm.response.json().length).to.be.at.most(20);",
+                  "});",
+                  "",
+                  "pm.test(\"Informa el total por header\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"X-Total-Count\")).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservas?page=1&per_page=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservas"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /espacios disponibles por fecha",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /espacios por disponibilidad responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/espacios?fecha={{fecha}}&hora_inicio={{hora_inicio}}&hora_fin={{hora_fin}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "espacios"
+              ],
+              "query": [
+                {
+                  "key": "fecha",
+                  "value": "{{fecha}}"
+                },
+                {
+                  "key": "hora_inicio",
+                  "value": "{{hora_inicio}}"
+                },
+                {
+                  "key": "hora_fin",
+                  "value": "{{hora_fin}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /metricas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /metricas responde 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/metricas?desde={{desde}}&hasta={{hasta}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metricas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{desde}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hasta}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "fecha",
+      "value": "2026-12-10"
+    },
+    {
+      "key": "hora_inicio",
+      "value": "10:00"
+    },
+    {
+      "key": "hora_fin",
+      "value": "11:00"
+    },
+    {
+      "key": "desde",
+      "value": "2026-12-01"
+    },
+    {
+      "key": "hasta",
+      "value": "2026-12-31"
+    }
+  ]
+}
