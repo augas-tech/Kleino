@@ -25,7 +25,7 @@ const MESSAGES = {
   429: "Demasiados intentos. Espera un momento e inténtalo otra vez.",
 };
 
-export async function request(path, { method = "GET", body, auth = true } = {}) {
+export async function request(path, { method = "GET", body, auth = true, withMeta = false } = {}) {
   const headers = {
     "Content-Type": "application/json",
     Accept: "application/json",
@@ -57,7 +57,19 @@ export async function request(path, { method = "GET", body, auth = true } = {}) 
 
   const isJson = res.headers.get("content-type")?.includes("application/json");
   const data = isJson ? await res.json().catch(() => null) : null;
-  if (res.ok) return data;
+  if (res.ok) {
+    if (!withMeta) return data;
+
+    const total = Number(res.headers.get("X-Total-Count"));
+    const page = Number(res.headers.get("X-Page"));
+    const perPage = Number(res.headers.get("X-Per-Page"));
+    return {
+      data,
+      total: Number.isFinite(total) ? total : 0,
+      page: Number.isFinite(page) ? page : 1,
+      perPage: Number.isFinite(perPage) ? perPage : 0,
+    };
+  }
 
   if (res.status === 401 && auth) {
     await clearToken();

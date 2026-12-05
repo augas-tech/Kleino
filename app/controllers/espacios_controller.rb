@@ -1,10 +1,13 @@
 class EspaciosController < ApplicationController
+  FILTROS = %i[q tipo sede_id capacidad_min fecha hora_inicio hora_fin].freeze
+
   before_action :set_espacio, only: %i[ show update destroy ]
   after_action :verify_authorized, except: :index
   after_action :verify_policy_scoped, only: :index
 
   def index
-    render json: Espacios::BuscarQuery.new(policy_scope(Espacio)).call
+    espacios = Espacios::BuscarQuery.new(policy_scope(Espacio), params.permit(*FILTROS)).call
+    render json: paginar(espacios)
   end
 
   def show

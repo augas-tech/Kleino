@@ -144,6 +144,112 @@ class EspaciosControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
   end
 
+  test "filtra espacios por texto en el nombre" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { q: "uno" }
+
+    ids = response.parsed_body.map { |e| e["id"] }
+    assert_includes ids, @espacio.id
+    assert_not_includes ids, @ajeno.id
+  end
+
+  test "filtra espacios por tipo" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { tipo: "cancha" }
+
+    assert_equal [ @cerrado.id ], response.parsed_body.map { |e| e["id"] }
+  end
+
+  test "filtra espacios por sede" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { sede_id: sedes(:one).id }
+
+    ids = response.parsed_body.map { |e| e["id"] }
+    assert_includes ids, @espacio.id
+    assert_includes ids, @cerrado.id
+    assert_not_includes ids, @ajeno.id
+  end
+
+  test "filtra espacios por capacidad mínima" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { capacidad_min: 8 }
+
+    ids = response.parsed_body.map { |e| e["id"] }
+    assert_includes ids, @espacio.id
+    assert_includes ids, @cerrado.id
+    assert_not_includes ids, @ajeno.id
+  end
+
+  test "combina varios filtros" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { tipo: "sala_reunion", capacidad_min: 7, q: "uno" }
+
+    assert_equal [ @espacio.id ], response.parsed_body.map { |e| e["id"] }
+  end
+
+  test "filtra espacios libres en una fecha y horario" do
+    sign_in_as(@usuario)
+    fecha = Date.current + 7
+    Reserva.create!(user: @usuario, espacio: @espacio, fecha: fecha, hora_inicio: "12:00", hora_fin: "13:00")
+
+    get espacios_path, params: { fecha: fecha.to_s, hora_inicio: "12:00", hora_fin: "13:00" }
+
+    ids = response.parsed_body.map { |e| e["id"] }
+    assert_not_includes ids, @espacio.id
+    assert_includes ids, @ajeno.id
+  end
+
+  test "la disponibilidad no muestra espacios inactivos ni siquiera al admin" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { fecha: (Date.current + 7).to_s, hora_inicio: "12:00", hora_fin: "13:00" }
+
+    assert_not_empty response.parsed_body
+    assert_not_includes response.parsed_body.map { |e| e["id"] }, @cerrado.id
+  end
+
+  test "una fecha inválida en disponibilidad no devuelve espacios" do
+    sign_in_as(@usuario)
+
+    get espacios_path, params: { fecha: "no-es-fecha", hora_inicio: "10:00", hora_fin: "11:00" }
+
+    assert_empty response.parsed_body
+  end
+
+  test "pagina los espacios e informa el total por headers" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { page: 1, per_page: 1 }
+
+    assert_response :success
+    assert_equal 1, response.parsed_body.size
+    assert_equal "3", response.headers["X-Total-Count"]
+    assert_equal "1", response.headers["X-Page"]
+    assert_equal "1", response.headers["X-Per-Page"]
+  end
+
+  test "el per_page se limita a 100" do
+    sign_in_as(@admin)
+
+    get espacios_path, params: { per_page: 500 }
+
+    assert_equal "100", response.headers["X-Per-Page"]
+  end
+
+  test "sin page ni per_page mantiene el listado completo" do
+    sign_in_as(@admin)
+
+    get espacios_path
+
+    assert_equal 3, response.parsed_body.size
+    assert_nil response.headers["X-Total-Count"]
+  end
+
   private
 
   def datos_espacio(extra = {})

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_031552) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -26,6 +26,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_031552) do
     t.datetime "updated_at", null: false
     t.time "hora_apertura"
     t.time "hora_cierre"
+    t.index ["capacidad"], name: "index_espacios_on_capacidad"
+    t.index ["estado", "tipo"], name: "index_espacios_on_estado_and_tipo"
+    t.index ["nombre"], name: "index_espacios_on_nombre"
     t.index ["sede_id"], name: "index_espacios_on_sede_id"
     t.check_constraint "capacidad > 0", name: "capacidad_positiva"
     t.check_constraint "hora_apertura IS NULL AND hora_cierre IS NULL OR hora_apertura IS NOT NULL AND hora_cierre IS NOT NULL AND hora_cierre > hora_apertura", name: "horario_valido"
@@ -42,6 +45,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_031552) do
     t.datetime "updated_at", null: false
     t.index ["espacio_id", "fecha"], name: "index_reservas_on_espacio_id_and_fecha"
     t.index ["espacio_id"], name: "index_reservas_on_espacio_id"
+    t.index ["fecha", "estado"], name: "index_reservas_on_fecha_and_estado"
     t.index ["user_id"], name: "index_reservas_on_user_id"
   end
 

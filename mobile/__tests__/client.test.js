@@ -72,4 +72,24 @@ describe("cliente HTTP", () => {
     fetch.mockRejectedValue(new TypeError("Network request failed"));
     await expect(request("/espacios")).rejects.toMatchObject({ status: 0, message: expect.stringContaining("No pudimos conectar") });
   });
+
+  test("withMeta devuelve los headers de paginación", async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: {
+        get: (nombre) => ({
+          "content-type": "application/json",
+          "X-Total-Count": "42",
+          "X-Page": "2",
+          "X-Per-Page": "10",
+        }[nombre] ?? null),
+      },
+      json: async () => [],
+    });
+
+    const meta = await request("/espacios?page=2&per_page=10", { withMeta: true });
+
+    expect(meta).toEqual({ data: [], total: 42, page: 2, perPage: 10 });
+  });
 });
