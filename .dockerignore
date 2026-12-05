@@ -33,6 +33,9 @@
 # Ignore CI service files.
 /.github
 
+# Ignore the mobile app: la API no lo necesita y node_modules infla el contexto.
+/mobile
+
 # Ignore development files
 /.devcontainer
 

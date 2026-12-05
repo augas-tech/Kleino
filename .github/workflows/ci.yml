@@ -1,0 +1,135 @@
+name: CI
+
+# Se ejecuta en cada push y en cada Pull Request, tal como exige la pauta.
+on:
+  push:
+  pull_request:
+
+# Si se empuja dos veces a la misma rama, cancela la ejecucion anterior.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Backend: dependencias, lint (RuboCop), seguridad (Brakeman + bundler-audit),
+  # tests (Minitest) y build de la imagen Docker de la API.
+  # ---------------------------------------------------------------------------
+  backend:
+    name: Backend (Rails)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/kleino_test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Instalar Ruby y dependencias (bundler-cache lee .ruby-version y Gemfile.lock)
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Lint (RuboCop)
+        run: bin/rubocop
+
+      - name: Seguridad - Brakeman
+        run: bin/brakeman --no-pager -q
+
+      - name: Seguridad - bundler-audit
+        run: bin/bundler-audit check --update
+
+      - name: Preparar base de datos de test
+        run: bin/rails db:test:prepare
+
+      - name: Tests (Minitest)
+        run: bin/rails test
+
+      - name: Build imagen Docker de la API
+        run: docker build -t kleino-api:ci .
+
+  # ---------------------------------------------------------------------------
+  # Web: dependencias, lint (ESLint), seguridad (npm audit) y build (Vite).
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Web (React + Vite)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Seguridad - npm audit
+        run: npm audit --audit-level=high
+
+      - name: Build (Vite)
+        run: npm run build
+        env:
+          VITE_API_URL: http://localhost:3000
+
+  # ---------------------------------------------------------------------------
+  # Movil: dependencias, lint (ESLint), tests (Jest) y seguridad (npm audit).
+  # ---------------------------------------------------------------------------
+  mobile:
+    name: Movil (React Native + Expo)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Tests (Jest + React Native Testing Library)
+        run: npm test -- --ci
+
+      - name: Seguridad - npm audit
+        run: npm audit --audit-level=high
