@@ -70,11 +70,22 @@ desarrollo (Rails + PostgreSQL locales, sin caché de HTTP).
 En espacios, la respuesta paginada es ~15 veces más liviana. En reservas es
 ~250 veces más liviana y ~60 veces más rápida de extremo a extremo.
 
-> **Medición en Postman:** las tablas anteriores son mediciones locales reales
-> hechas con `curl`. Para la entrega, completar la tabla de Postman con la
-> colección `docs/postman/Kleino-Tarea3.postman_collection.json` en la carpeta
-> **"Después (optimizado)"**: COMPLETAR CON MEDICIÓN (tiempo de respuesta y
-> tamaño de respuesta de cada request en el equipo donde se presente).
+> **Medición con Postman (Newman), 2026-12-05:** se ejecutó la carpeta
+> **"02 · Medición después (PR 2 y PR 3)"** de
+> `docs/postman/Kleino-Tarea3.postman_collection.json` con Postman CLI
+> (`newman`), 5 iteraciones, sobre la rama
+> `feature/SCRUM-249-busqueda-filtros-paginacion` (Rails + PostgreSQL locales).
+> El request `GET /metricas` se omitió porque pertenece al PR de métricas.
+>
+> | Request | Tiempo promedio | Tamaño promedio |
+> |---|---|---|
+> | `GET /espacios con filtros y paginación` | 15 ms | 337 bytes (~0,3 KB) |
+> | `GET /reservas con paginación` | 19 ms | 4 833 bytes (~4,7 KB) |
+> | `GET /espacios disponibles por fecha` | 53 ms | 89 938 bytes (~87,8 KB) |
+>
+> La tabla de `curl` de arriba corresponde al mismo equipo y sirve como
+> referencia, incluido el caso `GET /espacios?page=1&per_page=20`
+> (16 ms, 6 536 bytes), que no está como request separado en la colección.
 
 ## 3. Solución aplicada
 
@@ -117,7 +128,7 @@ En espacios, la respuesta paginada es ~15 veces más liviana. En reservas es
 
 ```bash
 # 1. Cargar volumen (idempotente) con la contraseña en variable de entorno
-KLEINO_VOLUMEN_PASSWORD="tu-clave-local" bin/rails volumen:crear
+KLEINO_VOLUMEN_PASSWORD="tu-clave-local" bin/rails kleino:volumen
 
 # 2. Levantar el servidor
 bin/rails server -p 3000
@@ -133,9 +144,9 @@ bin/rails runner 'puts ActiveRecord::Base.connection.select_values(
 ).join("\n")'
 ```
 
-La colección de Postman tiene la carpeta **"Antes (main)"** (requests sin
-paginación) y la carpeta **"Después (optimizado)"** (requests con `page` y
-`per_page`) para comparar en la defensa.
+La colección de Postman tiene la carpeta **"01 · Medición base (ANTES)"**
+(requests sin paginación) y la carpeta **"02 · Medición después (PR 2 y PR 3)"**
+(requests con `page` y `per_page`) para comparar en la defensa.
 
 ## 5. Decisiones y límites
 
