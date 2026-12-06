@@ -275,6 +275,7 @@ npx expo start -c
 | `DATABASE_URL` | API | Conexión a PostgreSQL | No hace falta si Postgres corre local con tu rol |
 | `RAILS_MASTER_KEY` | API | Descifra `config/credentials` | Contenido de `config/master.key` (no se commitea) |
 | `CORS_ORIGINS` | API | Orígenes web permitidos, separados por coma | Por defecto `http://localhost:5173` y `:5174` |
+| `KLEINO_SEED_PASSWORD` | API (seeds) | Clave de los usuarios de prueba; si falta se genera una al azar | Cualquiera de 8 o más caracteres |
 | `VITE_API_URL` | Web | URL de la API (Vite la incrusta al compilar) | `http://localhost:3000` (`frontend/.env.example`) |
 | `EXPO_PUBLIC_API_URL` | Móvil | URL de la API | `http://10.0.2.2:3000` (`mobile/.env.example`) |
 
@@ -289,7 +290,7 @@ Los archivos `.env` están en `.gitignore`; solo se versionan los `.env.example`
 | Administrador | `admin@kleino.cl` |
 | Usuario registrado | `docente@kleino.cl` |
 
-La clave de ambos está en `db/seeds.rb`. También crea "Sede Central" (propietario:
+La clave se define con `KLEINO_SEED_PASSWORD` (si falta, el seed genera una al azar y la imprime una sola vez; no se publica en el repo). También crea "Sede Central" (propietario:
 admin), "Sala de Reuniones A", "Cancha Techada" (08:00 a 20:00) y dos reservas de
 ejemplo. Son credenciales **solo de prueba**.
 

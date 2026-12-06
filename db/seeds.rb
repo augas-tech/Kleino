@@ -3,24 +3,36 @@
 # Datos de prueba para que el docente pueda probar Kleino sin necesidad
 # de registrarse a mano. Idempotente: se puede correr varias veces
 # (bin/rails db:seed) sin duplicar registros.
+#
+# La clave de los usuarios de prueba NO vive en el repositorio:
+#   - Si existe la variable KLEINO_SEED_PASSWORD, se usa esa clave.
+#   - Si no existe, se genera una al azar y se imprime una sola vez,
+#     solo cuando el usuario se crea en esta corrida.
 
 puts "== Sembrando datos de prueba =="
 
-# --- Usuario de prueba ---
-usuario = User.find_or_create_by!(email_address: "docente@kleino.cl") do |u|
-  u.password = "kleino2026"
-  u.password_confirmation = "kleino2026"
+clave_definida = ENV["KLEINO_SEED_PASSWORD"].to_s
+clave_definida = nil if clave_definida.empty?
+clave = clave_definida || SecureRandom.alphanumeric(16)
+
+def sembrar_usuario(etiqueta:, email:, clave:, rol:, mostrar_clave:)
+  usuario = User.find_or_create_by!(email_address: email) do |u|
+    u.password = clave
+    u.password_confirmation = clave
+    u.rol = rol
+  end
+  usuario.update!(rol: "administrador") if rol == "administrador" && !usuario.administrador?
+
+  detalle = usuario.previously_new_record? && mostrar_clave ? " / clave generada: #{clave}" : ""
+  puts "#{etiqueta}: #{usuario.email_address}#{detalle}"
+  usuario
 end
-puts "Usuario: #{usuario.email_address} / clave: kleino2026"
+
+# --- Usuario de prueba ---
+usuario = sembrar_usuario(etiqueta: "Usuario", email: "docente@kleino.cl", clave: clave, rol: "usuario", mostrar_clave: clave_definida.nil?)
 
 # --- Administrador de prueba (dueño de la sede y de sus espacios) ---
-admin = User.find_or_create_by!(email_address: "admin@kleino.cl") do |u|
-  u.password = "kleino2026"
-  u.password_confirmation = "kleino2026"
-  u.rol = "administrador"
-end
-admin.update!(rol: "administrador") unless admin.administrador?
-puts "Administrador: #{admin.email_address} / clave: kleino2026"
+admin = sembrar_usuario(etiqueta: "Administrador", email: "admin@kleino.cl", clave: clave, rol: "administrador", mostrar_clave: clave_definida.nil?)
 
 # --- Sede ---
 sede = Sede.find_or_create_by!(nombre: "Sede Central") do |s|

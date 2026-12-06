@@ -25,12 +25,13 @@ module Authentication
       Current.session ||= find_session_by_cookie || find_session_by_bearer
     end
 
+    # Solo se aceptan sesiones vigentes (ver Session::DURACION).
     def find_session_by_cookie
-      Session.find_by(id: cookies.signed[:session_id]) if cookies.signed[:session_id]
+      Session.vigentes.find_by(id: cookies.signed[:session_id]) if cookies.signed[:session_id]
     end
 
     def find_session_by_bearer
-      authenticate_with_http_token { |token, _options| Session.find_by(token: token) }
+      authenticate_with_http_token { |token, _options| Session.vigentes.find_by(token: token) }
     end
 
     def mobile_client?
@@ -52,7 +53,7 @@ module Authentication
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
         unless mobile_client?
-          cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax, secure: Rails.env.production? }
+          cookies.signed[:session_id] = { value: session.id, expires: Session::DURACION.from_now, httponly: true, same_site: :lax, secure: Rails.env.production? }
         end
       end
     end
