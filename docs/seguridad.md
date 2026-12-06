@@ -29,7 +29,7 @@ Son las únicas que responden sin sesión (lista cerrada en el test del punto 7)
 
 ## Decisiones y riesgos aceptados
 
-- **Claves de prueba:** versiones antiguas de `db/seeds.rb` y del README tenían una clave de demo escrita. Ya no está en el código. Quedó en commits viejos, y Gitleaks no la marca como secreto porque es una clave simple. Mitigación: rotarla en producción después del deploy. [ ] Rotada en producción (marcar al hacerlo).
+- **Claves de prueba:** versiones antiguas de `db/seeds.rb` y del README tenían una clave de demo escrita. Ya no está en el código. Quedó en commits viejos, y Gitleaks no la marca como secreto porque es una clave simple. Mitigación prevista: rotarla en producción. Estado: pendiente, porque la rotación requiere acceso al servidor, que es infraestructura del curso. Riesgo aceptado para la demo.
 - **Historial de Git:** no se reescribe, porque rompería los PR y las evidencias de revisión. Se justifica con la rotación anterior.
 - **Expiración de sesiones:** 30 días fijos desde el login, sin renovación. Las filas vencidas quedan en la tabla `sessions`; no molestan, pero una limpieza periódica sería una mejora futura.
 - **Token Bearer opaco, no JWT:** se puede revocar borrando la fila en `sessions`.
