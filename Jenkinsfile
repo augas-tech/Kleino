@@ -159,7 +159,8 @@ pipeline {
             steps {
                 withCredentials([
                     string(credentialsId: 'kleino-rails-master-key', variable: 'RAILS_MASTER_KEY'),
-                    string(credentialsId: 'kleino-database-url',     variable: 'PROD_DATABASE_URL')
+                    string(credentialsId: 'kleino-database-url',     variable: 'PROD_DATABASE_URL'),
+                    string(credentialsId: 'kleino-seed-password',    variable: 'KLEINO_SEED_PASSWORD')
                 ]) {
                     sh '''
                         docker rm -f "$APP_NAME" || true
@@ -172,6 +173,7 @@ pipeline {
                           -e RAILS_MASTER_KEY="$RAILS_MASTER_KEY" \
                           -e DATABASE_URL="$PROD_DATABASE_URL" \
                           -e CORS_ORIGINS="$FRONTEND_PUBLIC_URL" \
+                          -e KLEINO_SEED_PASSWORD="$KLEINO_SEED_PASSWORD" \
                           "$IMAGE_TAG"
                     '''
                 }
@@ -204,6 +206,25 @@ pipeline {
                     # Verificacion publica a traves del reverse proxy (no bloquea si el proxy aun no esta configurado).
                     curl -fsS "$PUBLIC_URL/health" && echo || echo "AVISO: $PUBLIC_URL/health no responde; revisar Nginx/DNS en el servidor"
                 '''
+            }
+        }
+
+        // Siembra los usuarios de prueba en produccion. Es idempotente (find_or_create_by),
+        // asi que se puede correr en cada deploy. Necesita la credencial
+        // `kleino-seed-password` con la clave que usara el docente en la demo.
+        // En el primer deploy el contenedor ya recibe KLEINO_SEED_PASSWORD, asi que
+        // `db:prepare` siembra con esa clave; este stage cubre el caso de una base
+        // que ya existia sin usuarios.
+        stage('Backend: Seeds') {
+            when { branch 'production' }
+            steps {
+                withCredentials([
+                    string(credentialsId: 'kleino-seed-password', variable: 'KLEINO_SEED_PASSWORD')
+                ]) {
+                    sh '''
+                        docker exec -e KLEINO_SEED_PASSWORD="$KLEINO_SEED_PASSWORD" "$APP_NAME" ./bin/rails db:seed
+                    '''
+                }
             }
         }
 
