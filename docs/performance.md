@@ -70,22 +70,24 @@ desarrollo (Rails + PostgreSQL locales, sin caché de HTTP).
 En espacios, la respuesta paginada es ~15 veces más liviana. En reservas es
 ~250 veces más liviana y ~60 veces más rápida de extremo a extremo.
 
-> **Medición con Postman (Newman), 2026-12-05:** se ejecutó la carpeta
-> **"02 · Medición después (PR 2 y PR 3)"** de
-> `docs/postman/Kleino-Tarea3.postman_collection.json` con Postman CLI
-> (`newman`), 5 iteraciones, sobre la rama
-> `feature/SCRUM-249-busqueda-filtros-paginacion` (Rails + PostgreSQL locales).
-> El request `GET /metricas` se omitió porque pertenece al PR de métricas.
->
-> | Request | Tiempo promedio | Tamaño promedio |
-> |---|---|---|
-> | `GET /espacios con filtros y paginación` | 15 ms | 337 bytes (~0,3 KB) |
-> | `GET /reservas con paginación` | 19 ms | 4 833 bytes (~4,7 KB) |
-> | `GET /espacios disponibles por fecha` | 53 ms | 89 938 bytes (~87,8 KB) |
->
-> La tabla de `curl` de arriba corresponde al mismo equipo y sirve como
-> referencia, incluido el caso `GET /espacios?page=1&per_page=20`
-> (16 ms, 6 536 bytes), que no está como request separado en la colección.
+### Medición con Postman — Collection Runner (30 iteraciones)
+
+Medición realizada el 06-12-2026 con el **Collection Runner de Postman**: 30 iteraciones por request, sin delay, sobre la misma base local cargada con `kleino:volumen` (10 sedes, 300 espacios, 5000 reservas) y con el mismo usuario (`volumen.admin@kleino.cl`).
+
+- **Entorno:** Rails 8.1 en modo development y PostgreSQL 16, ambos en Docker (Ruby 3.3.14).
+- **Antes:** rama `main` (commit `9aa5687`), carpeta "01 · Medición base (ANTES)".
+- **Después:** esta rama, con la migración de índices aplicada, carpeta "02 · Medición después".
+- Cada endpoint se corrió **por separado**, para que el "Avg. Resp. Time" del Runner corresponda a un solo request. El login se hizo una vez a mano antes de cada serie, porque `POST /session` tiene `rate_limit` (10 intentos cada 3 minutos) y con 30 iteraciones responde 429, que es el comportamiento esperado.
+
+| Endpoint | Antes | Después | Cambio |
+|---|---|---|---|
+| `GET /reservas` → `GET /reservas?page=1&per_page=20` | 713 ms | 31 ms | −96 % (~23× más rápido) |
+| `GET /espacios` → `GET /espacios?page=1&per_page=20&q=sala&tipo=sala_reunion&capacidad_min=4` | 77 ms | 24 ms | −69 % |
+| Disponibilidad `GET /espacios?fecha=…&hora_inicio=…&hora_fin=…` (nuevo) | — | 73 ms | referencia |
+
+Todas las corridas válidas terminaron con 30/30 iteraciones y 0 fallos. Evidencia: `docs/postman/capturas/historial-corridas.png`, el historial del Runner con las iteraciones, los fallos y el promedio de cada corrida.
+
+**Lectura de los resultados:** en el log de Rails del "antes", cada `GET /reservas` tardaba ~560 ms en serializar las 5000 filas a JSON ("Views") y solo ~8 ms en PostgreSQL ("ActiveRecord"). El cuello de botella era devolver todo en una sola respuesta; por eso la paginación explica casi toda la mejora, y los índices aportan en el orden y los filtros. En `GET /espacios`, el "después" además aplica filtros, así que parte de la mejora viene de devolver menos filas.
 
 ## 3. Solución aplicada
 
