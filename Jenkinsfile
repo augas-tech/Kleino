@@ -207,17 +207,18 @@ pipeline {
             }
         }
 
-        // Siembra los usuarios de prueba en produccion. Es idempotente
-        // (find_or_create_by), asi que se puede correr en cada deploy.
-        // Si no se define KLEINO_SEED_PASSWORD, db/seeds.rb genera una clave al
-        // azar y la imprime UNA sola vez en este log al crear los usuarios.
-        // Para fijar la clave, crear la credencial `kleino-seed-password` en
-        // Jenkins y volver a agregarla a este stage.
+        // Siembra los usuarios de prueba en produccion y deja una clave conocida
+        // para la demo. db:seed es idempotente (find_or_create_by).
+        // Como el usuario de Jenkins no puede crear credenciales, la clave se
+        // genera aca y se imprime UNA vez en la consola del build; el equipo la
+        // usa para entrar como docente/admin. Si mas adelante se crea la
+        // credencial `kleino-seed-password`, conviene usarla en vez de imprimirla.
         stage('Backend: Seeds') {
             when { branch 'production' }
             steps {
                 sh '''
                     docker exec "$APP_NAME" ./bin/rails db:seed
+                    docker exec "$APP_NAME" ./bin/rails runner "clave = SecureRandom.alphanumeric(16); %w[docente@kleino.cl admin@kleino.cl].each { |email| u = User.find_by(email_address: email); u.update!(password: clave, password_confirmation: clave) if u }; puts \"CLAVE DEMO (docente y admin): #{clave}\""
                 '''
             }
         }
