@@ -159,8 +159,7 @@ pipeline {
             steps {
                 withCredentials([
                     string(credentialsId: 'kleino-rails-master-key', variable: 'RAILS_MASTER_KEY'),
-                    string(credentialsId: 'kleino-database-url',     variable: 'PROD_DATABASE_URL'),
-                    string(credentialsId: 'kleino-seed-password',    variable: 'KLEINO_SEED_PASSWORD')
+                    string(credentialsId: 'kleino-database-url',     variable: 'PROD_DATABASE_URL')
                 ]) {
                     sh '''
                         docker rm -f "$APP_NAME" || true
@@ -173,7 +172,6 @@ pipeline {
                           -e RAILS_MASTER_KEY="$RAILS_MASTER_KEY" \
                           -e DATABASE_URL="$PROD_DATABASE_URL" \
                           -e CORS_ORIGINS="$FRONTEND_PUBLIC_URL" \
-                          -e KLEINO_SEED_PASSWORD="$KLEINO_SEED_PASSWORD" \
                           "$IMAGE_TAG"
                     '''
                 }
@@ -209,22 +207,18 @@ pipeline {
             }
         }
 
-        // Siembra los usuarios de prueba en produccion. Es idempotente (find_or_create_by),
-        // asi que se puede correr en cada deploy. Necesita la credencial
-        // `kleino-seed-password` con la clave que usara el docente en la demo.
-        // En el primer deploy el contenedor ya recibe KLEINO_SEED_PASSWORD, asi que
-        // `db:prepare` siembra con esa clave; este stage cubre el caso de una base
-        // que ya existia sin usuarios.
+        // Siembra los usuarios de prueba en produccion. Es idempotente
+        // (find_or_create_by), asi que se puede correr en cada deploy.
+        // Si no se define KLEINO_SEED_PASSWORD, db/seeds.rb genera una clave al
+        // azar y la imprime UNA sola vez en este log al crear los usuarios.
+        // Para fijar la clave, crear la credencial `kleino-seed-password` en
+        // Jenkins y volver a agregarla a este stage.
         stage('Backend: Seeds') {
             when { branch 'production' }
             steps {
-                withCredentials([
-                    string(credentialsId: 'kleino-seed-password', variable: 'KLEINO_SEED_PASSWORD')
-                ]) {
-                    sh '''
-                        docker exec -e KLEINO_SEED_PASSWORD="$KLEINO_SEED_PASSWORD" "$APP_NAME" ./bin/rails db:seed
-                    '''
-                }
+                sh '''
+                    docker exec "$APP_NAME" ./bin/rails db:seed
+                '''
             }
         }
 
