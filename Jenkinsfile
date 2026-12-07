@@ -22,9 +22,19 @@
 //   frontend 127.0.0.1:4105 -> https://kleino.frubilarz.cl
 // El backend recibe CORS_ORIGINS con el origen del frontend (config/initializers/cors.rb).
 pipeline {
+    // El workspace por defecto (`kleino_<rama>`) quedo con archivos creados por root
+    // (tmp/cache/bootsnap) de un build viejo. El usuario de Jenkins no puede borrarlos,
+    // asi que el checkout muere con "Operation not permitted" antes de cualquier etapa.
+    // Como el ejecutor es compartido y no se toca, el pipeline usa un workspace propio
+    // por rama, que Jenkins crea limpio (`..._v2`).
+    //
+    // `label` es obligatorio en `agent { node { ... } }`. Se usa una expresion OR con
+    // las etiquetas habituales del nodo integrado para no depender de la configuracion
+    // exacta de esta instalacion compartida.
     agent {
         node {
-            customWorkspace '/var/jenkins_home/workspace/kleino_production_v2'
+            label 'built-in || master || Jenkins || linux || docker'
+            customWorkspace "/var/jenkins_home/workspace/kleino_${(env.BRANCH_NAME ?: 'default').replaceAll(/[^A-Za-z0-9_.-]/, '-').toLowerCase()}_v2"
         }
     }
 
