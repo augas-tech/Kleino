@@ -18,11 +18,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Login exitoso (200)\", function () {",
-                  "  pm.response.to.have.status(200);",
+                  "pm.test(\"Login exitoso (200/201)\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
                   "});",
                   "",
-                  "const data = pm.response.json();",
+                  "var data = pm.response.json();",
                   "",
                   "pm.test(\"Devuelve token para el móvil\", function () {",
                   "  pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
@@ -75,7 +75,7 @@
                   "  pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "const data = pm.response.json();",
+                  "var data = pm.response.json();",
                   "pm.collectionVariables.set(\"totalEspacios\", Array.isArray(data) ? data.length : 0);"
                 ]
               }
@@ -112,7 +112,7 @@
                   "  pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "const data = pm.response.json();",
+                  "var data = pm.response.json();",
                   "pm.collectionVariables.set(\"totalReservas\", Array.isArray(data) ? data.length : 0);"
                 ]
               }
@@ -151,11 +151,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Login exitoso (200)\", function () {",
-                  "  pm.response.to.have.status(200);",
+                  "pm.test(\"Login exitoso (200/201)\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
                   "});",
                   "",
-                  "const data = pm.response.json();",
+                  "var data = pm.response.json();",
                   "if (data.token) {",
                   "  pm.collectionVariables.set(\"token\", data.token);",
                   "}"

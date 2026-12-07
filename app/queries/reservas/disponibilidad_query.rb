@@ -5,6 +5,15 @@ module Reservas
   # reutilizar en la validación de solapamiento y en los filtros de
   # disponibilidad del listado de espacios.
   class DisponibilidadQuery
+    # Espacios que tienen una reserva que se cruza con el rango indicado.
+    # Se usa para filtrar el listado de espacios libres.
+    def self.espacios_ocupados(fecha:, hora_inicio:, hora_fin:)
+      Reserva.where(fecha: fecha)
+             .where.not(estado: Reserva::ESTADOS_SIN_CUPO)
+             .where("hora_inicio < ? AND hora_fin > ?", hora_fin, hora_inicio)
+             .select(:espacio_id)
+    end
+
     def initialize(espacio_id:, fecha:, hora_inicio:, hora_fin:, excluir_id: nil)
       @espacio_id = espacio_id
       @fecha = fecha

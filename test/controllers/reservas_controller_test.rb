@@ -131,6 +131,28 @@ class ReservasControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "pagina las reservas e informa el total por headers" do
+    sign_in_as(@admin)
+
+    get reservas_path, params: { page: 1, per_page: 1 }
+
+    assert_response :success
+    assert_equal 1, response.parsed_body.size
+    assert_equal "1", response.headers["X-Total-Count"]
+    assert_equal "1", response.headers["X-Page"]
+    assert_equal "1", response.headers["X-Per-Page"]
+  end
+
+  test "la paginación de reservas respeta el scope del usuario" do
+    sign_in_as(@usuario)
+
+    get reservas_path, params: { page: 1, per_page: 10 }
+
+    ids = response.parsed_body.map { |r| r["id"] }
+    assert_includes ids, @reserva.id
+    assert_not_includes ids, @ajena.id
+  end
+
   private
 
   def datos_reserva(extra = {})

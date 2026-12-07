@@ -3,6 +3,7 @@ class ApplicationController < ActionController::API
   include ActionController::Cookies
   include Authentication
   include Pundit::Authorization
+  include Paginacion
   wrap_parameters false
   rescue_from ActiveRecord::RecordNotFound do
     render json: { error: "Recurso no encontrado" }, status: :not_found
