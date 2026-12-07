@@ -9,6 +9,7 @@ import EspacioDetalleScreen from "../screens/EspacioDetalleScreen";
 import ReservaFormScreen from "../screens/ReservaFormScreen";
 import MisReservasScreen from "../screens/MisReservasScreen";
 import PerfilScreen from "../screens/PerfilScreen";
+import ResumenScreen from "../screens/ResumenScreen";
 import EspacioFormScreen from "../screens/EspacioFormScreen";
 
 const Stack = createNativeStackNavigator();
@@ -29,6 +30,7 @@ function Tabs() {
         name="MisReservas" component={MisReservasScreen}
         options={{ title: esAdmin ? "Reservas" : "Mis reservas" }}
       />
+      {esAdmin && <Tab.Screen name="Resumen" component={ResumenScreen} />}
       <Tab.Screen name="Perfil" component={PerfilScreen} />
     </Tab.Navigator>
   );
