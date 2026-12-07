@@ -45,6 +45,11 @@ La API queda en `http://localhost:3000`.
    - **Save responses:** opcional (útil para adjuntar evidencia).
 5. Ejecutar. La carpeta hace, en orden: login (guarda el token), `GET /espacios`
    y `GET /reservas`.
+   El login se ejecuta **una sola vez por corrida**: las iteraciones siguientes
+   reutilizan `{{token}}` y omiten el request de login (con `pm.execution.skipRequest()`),
+   así 30 iteraciones no chocan con el límite de 10 intentos de login cada 3 minutos.
+   Si un request devuelve 401, la colección borra `{{token}}` y el siguiente login
+   vuelve a pedirlo. Requiere Postman 10+ (o `newman` 6+).
 6. Guardar **capturas** de:
    - La pantalla de resumen del Runner con el **tiempo de respuesta promedio**
      de cada request.
