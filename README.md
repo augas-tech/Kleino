@@ -25,7 +25,7 @@ uso. Kleino centraliza la gestión con dos tipos de usuario:
 
 ## Estado del proyecto
 
-Verificado contra el repositorio (`main`, PR #39 mergeado) al 05-12-2026.
+Verificado contra `main` al 07-12-2026 (cierre de la Tarea 3).
 
 | Área | Estado |
 |---|---|
@@ -34,15 +34,15 @@ Verificado contra el repositorio (`main`, PR #39 mergeado) al 05-12-2026.
 | Roles y autorización con Pundit (401/403) | ✅ (Tarea 2) |
 | Token Bearer para móvil | ✅ (Tarea 2) |
 | App móvil React Native (7 pantallas, flujo usuario y admin) | ✅ (Tarea 2) |
-| Tests: 78 backend (Minitest) + 30 móvil (Jest) | ✅ |
+| Tests: 112 backend (Minitest) + 38 móvil (Jest) | ✅ |
 | CI en GitHub Actions: lint, seguridad, tests y build (PR #39) | ✅ |
 | ESLint en web y móvil (PR #39) | ✅ |
 | Login web sincronizado con `AuthContext` (PR #38) | ✅ |
-| `production` al día con `main` | ⏳ Pendiente |
-| Funcionalidades avanzadas (≥ 2) | ⏳ En desarrollo |
-| Mejora arquitectónica documentada | ⏳ En desarrollo |
-| Optimización de performance medida con Postman (`docs/postman/`) | ⏳ En desarrollo |
-| Checklist de seguridad con evidencia (`docs/`) | ⏳ En desarrollo |
+| `production` al día con `main` | ✅ (deploy final de la Tarea 3) |
+| Funcionalidades avanzadas (≥ 2) | ✅ Búsqueda, filtros y paginación (PR #44) + panel de métricas (PR #45) |
+| Mejora arquitectónica documentada | ✅ [`docs/arquitectura-mejora.md`](docs/arquitectura-mejora.md) |
+| Optimización de performance medida con Postman (`docs/postman/`) | ✅ 30 iteraciones antes/después ([`docs/performance.md`](docs/performance.md)) |
+| Checklist de seguridad con evidencia (`docs/`) | ✅ [`docs/seguridad.md`](docs/seguridad.md) |
 
 ## Arquitectura
 
@@ -150,15 +150,31 @@ de intentos (login: 10 intentos cada 3 minutos).
 | `GET` / `DELETE` | `/session` | Usuario actual (incluye `rol`) / logout |
 | `GET` / `POST` | `/sedes` | |
 | `GET` / `PATCH` / `PUT` / `DELETE` | `/sedes/:id` | Borrar falla `422` si tiene espacios |
-| `GET` / `POST` | `/espacios` | |
+| `GET` / `POST` | `/espacios` | `GET` acepta búsqueda, filtros y paginación (ver abajo) |
 | `GET` / `PATCH` / `PUT` / `DELETE` | `/espacios/:id` | Borrar falla `422` si tiene reservas |
-| `GET` / `POST` | `/reservas` | `GET` devuelve solo lo que el usuario puede ver |
+| `GET` / `POST` | `/reservas` | `GET` devuelve solo lo que el usuario puede ver; acepta `page` y `per_page` |
 | `GET` / `PATCH` / `PUT` / `DELETE` | `/reservas/:id` | `422` si se solapa; `404` si es ajena |
 | `PATCH` | `/reservas/:id/cancelar` | Cancela una reserva |
+| `GET` | `/metricas` | Resumen para administradores; `desde` y `hasta` (`YYYY-MM-DD`) |
 
 > `hora_inicio` y `hora_fin` se envían como `"HH:MM"`, pero la API los devuelve como
 > ISO con fecha ficticia (`2000-01-01T10:00:00.000Z`), que es como Rails serializa
 > columnas `time`. Al mostrarlos hay que quedarse con `HH:MM`.
+
+### Búsqueda, filtros y paginación (`GET /espacios`)
+
+| Parámetro | Efecto |
+|---|---|
+| `q` | Texto en el nombre (sin distinguir mayúsculas) |
+| `tipo` | `sala_reunion`, `sala_estudio`, `laboratorio`, `cancha`, … |
+| `sede_id` | Solo espacios de esa sede |
+| `capacidad_min` | Capacidad mayor o igual al valor |
+| `fecha` + `hora_inicio` + `hora_fin` | Solo espacios libres en ese bloque (`HH:MM`) |
+| `page` + `per_page` | Paginación opt-in (máx. 100). Sin `page` se mantiene el listado completo |
+
+Las respuestas paginadas informan `X-Total-Count`, `X-Page` y `X-Per-Page`.
+La web (`frontend/src/pages/Espacios.jsx`) y el móvil usan estos parámetros.
+El detalle de la medición está en [`docs/performance.md`](docs/performance.md).
 
 Ejemplos con `curl`:
 
@@ -290,7 +306,7 @@ Los archivos `.env` están en `.gitignore`; solo se versionan los `.env.example`
 | Administrador | `admin@kleino.cl` |
 | Usuario registrado | `docente@kleino.cl` |
 
-La clave se define con `KLEINO_SEED_PASSWORD` (si falta, el seed genera una al azar y la imprime una sola vez; no se publica en el repo). También crea "Sede Central" (propietario:
+La clave se define con `KLEINO_SEED_PASSWORD` (si falta, el seed genera una al azar y la imprime una sola vez; no se publica en el repo). En el deploy de `production` el stage **Seeds** asigna una clave aleatoria única a ambos usuarios y la imprime en la consola del build de Jenkins (`CLAVE DEMO (docente y admin): ...`); cambia en cada deploy. Esa clave **no está en el repositorio** y el docente no tiene acceso a Jenkins: el equipo la entrega al docente por un canal privado junto con la entrega y la muestra en la defensa. También crea "Sede Central" (propietario:
 admin), "Sala de Reuniones A", "Cancha Techada" (08:00 a 20:00) y dos reservas de
 ejemplo. Son credenciales **solo de prueba**.
 
@@ -382,10 +398,14 @@ Job: <https://jenkins.frubilarz.cl/job/kleino/> (Multibranch Pipeline).
   Install deps → RuboCop → Brakeman + bundler-audit → tests → build de imagen
   de API y de web.
 - Solo en `production`: Backend Deploy → Health Check (espera hasta 180 s a
-  `/health`) → Frontend Deploy → Health Check.
-
-Credenciales que Jenkins necesita para el deploy: `kleino-rails-master-key`
-(contenido de `config/master.key`) y `kleino-database-url` (`postgres://user:pass@host:5432`).
+  `/health`) → Seeds → Frontend Deploy → Health Check.
+- El stage **Seeds** corre `db:seed` y deja una clave aleatoria para
+  `docente@kleino.cl` y `admin@kleino.cl`, impresa **una sola vez** en la consola
+  del build (`CLAVE DEMO (docente y admin): ...`). La clave cambia en cada deploy,
+  por eso el deploy final se hace una sola vez, al cierre, y recién después se
+  entrega la clave al docente.
+- Credenciales que Jenkins necesita para el deploy: `kleino-rails-master-key`
+  (contenido de `config/master.key`) y `kleino-database-url` (`postgres://user:pass@host:5432`).
 
 ### Docker
 
@@ -422,20 +442,54 @@ docker run -d -p 5173:80 --name kleino-frontend kleino-frontend
 
 ## Evolución de la Tarea 3
 
-Estas secciones se completan a medida que se mergean los PR correspondientes.
-
 ### Funcionalidades avanzadas
 
-_Pendiente de definir e implementar (≥ 2, en web, API y móvil cuando aplique)._
+1. **Búsqueda, filtros y paginación** (PR #44): `GET /espacios` acepta `q`,
+   `tipo`, `sede_id`, `capacidad_min` y disponibilidad por `fecha` +
+   `hora_inicio` + `hora_fin`; `GET /espacios` y `GET /reservas` paginan con
+   `page`/`per_page` e informan `X-Total-Count`, `X-Page` y `X-Per-Page`.
+   La web (`frontend/src/pages/Espacios.jsx`) y el móvil usan los filtros y la
+   paginación; los listados completos siguen disponibles si no se envía `page`.
+2. **Panel de métricas para administradores** (PR #45): `GET /metricas` resume
+   reservas, horas, ocupación por sede y espacios más usados en un rango de
+   fechas. Se muestra en el panel web (`frontend/src/pages/Dashboard.jsx`) y en
+   la pestaña **Resumen** del móvil (`mobile/src/screens/ResumenScreen.js`).
+   Detalle: [`docs/metricas.md`](docs/metricas.md).
 
 ### Mejora arquitectónica
 
-_Pendiente. Formato: Problema → Situación inicial → Solución aplicada (PR) → Beneficios._
+Problema → situación inicial → solución → beneficios (PR #43). Se extrajeron
+**query objects** (`Espacios::BuscarQuery`,
+`Reservas::DisponibilidadQuery`, `Metricas::ResumenQuery`) para sacar de los
+controllers y del modelo las consultas de búsqueda, disponibilidad y agregación,
+y poder reutilizarlas desde la API, la web y el móvil. Detalle:
+[`docs/arquitectura-mejora.md`](docs/arquitectura-mejora.md).
 
 ### Optimización de performance
 
-_Pendiente. Formato: Problema → Análisis → Solución → Resultado, con la colección de
-Postman (≥ 30 iteraciones, antes y después) en `docs/postman/`._
+Se midió con el **Collection Runner de Postman**, 30 iteraciones por endpoint,
+antes (`main@9aa5687`) y después (rama del PR #44), con 10 sedes, 300 espacios y
+5000 reservas:
+
+| Endpoint | Antes | Después | Cambio |
+|---|---|---|---|
+| `GET /reservas` paginado | 713 ms | 31 ms | −96 % |
+| `GET /espacios` con filtros y paginado | 77 ms | 24 ms | −69 % |
+
+El "antes" devuelve el listado completo y el "después" lo pagina (en
+`GET /espacios`, además filtra), así que la mejora se explica sobre todo por la
+paginación; los índices de la migración `20261205130000` aportan en el orden y
+los filtros (medición con `EXPLAIN ANALYZE` en `docs/performance.md`).
+
+Todas las corridas: 30/30 iteraciones, 0 fallos. Detalle y evidencia en
+[`docs/performance.md`](docs/performance.md) y
+[`docs/postman/README.md`](docs/postman/README.md).
+
+### Checklist de seguridad
+
+Secretos fuera del repo (con **Gitleaks** sobre todo el historial), sesiones con
+expiración de 30 días, endpoints protegidos por defecto y evidencia de 401/403 y
+HTTPS en [`docs/seguridad.md`](docs/seguridad.md).
 
 ## Decisiones técnicas
 
