@@ -27,8 +27,8 @@ npx expo start -c
 ## Usuarios de prueba
 | Rol | Correo | Contraseña |
 |---|---|---|
-| Administrador | `admin@kleino.cl` | `kleino2026` |
-| Usuario registrado | `docente@kleino.cl` | `kleino2026` |
+| Administrador | `admin@kleino.cl` | definida con `KLEINO_SEED_PASSWORD` |
+| Usuario registrado | `docente@kleino.cl` | definida con `KLEINO_SEED_PASSWORD` |
 
 ## Autenticación
 - El login envía `X-Client: mobile` a `POST /session`. La API responde `{ user, token }` sin cookie.

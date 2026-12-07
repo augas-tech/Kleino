@@ -19,9 +19,9 @@ describe("pantalla de login", () => {
     useAuth.mockReturnValue({ login, notice: null });
     await render(<LoginScreen />);
     await fireEvent.changeText(screen.getByLabelText("Correo"), "alumno@kleino.cl");
-    await fireEvent.changeText(screen.getByLabelText("Contraseña"), "kleino2026");
+    await fireEvent.changeText(screen.getByLabelText("Contraseña"), "clave-de-prueba");
     await fireEvent.press(screen.getByText("Iniciar sesión"));
-    await waitFor(() => expect(login).toHaveBeenCalledWith("alumno@kleino.cl", "kleino2026"));
+    await waitFor(() => expect(login).toHaveBeenCalledWith("alumno@kleino.cl", "clave-de-prueba"));
   });
 
   test("muestra el error de la API", async () => {

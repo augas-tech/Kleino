@@ -133,3 +133,25 @@ jobs:
 
       - name: Seguridad - npm audit
         run: npm audit --audit-level=high
+
+  # ---------------------------------------------------------------------------
+  # Secretos: Gitleaks revisa TODO el historial de Git (no solo el ultimo commit).
+  # ---------------------------------------------------------------------------
+  secretos:
+    name: Seguridad - secretos (Gitleaks)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout (historial completo)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Descargar Gitleaks
+        run: |
+          curl -sSL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz
+          tar -xzf gitleaks.tgz gitleaks
+
+      - name: Buscar secretos en el historial
+        run: ./gitleaks detect --source . --redact --no-banner -v
+        
