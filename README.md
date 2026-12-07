@@ -306,7 +306,7 @@ Los archivos `.env` están en `.gitignore`; solo se versionan los `.env.example`
 | Administrador | `admin@kleino.cl` |
 | Usuario registrado | `docente@kleino.cl` |
 
-La clave se define con `KLEINO_SEED_PASSWORD` (si falta, el seed genera una al azar y la imprime una sola vez; no se publica en el repo). En el deploy de `production` el stage **Seeds** genera además una clave única e imprime `CLAVE DEMO (docente y admin): ...` en la consola del build; esa es la clave de la demo y cambia si se vuelve a desplegar. También crea "Sede Central" (propietario:
+La clave se define con `KLEINO_SEED_PASSWORD` (si falta, el seed genera una al azar y la imprime una sola vez; no se publica en el repo). En el deploy de `production` el stage **Seeds** asigna una clave aleatoria única a ambos usuarios y la imprime en la consola del build de Jenkins (`CLAVE DEMO (docente y admin): ...`); cambia en cada deploy. Esa clave **no está en el repositorio** y el docente no tiene acceso a Jenkins: el equipo la entrega al docente por un canal privado junto con la entrega y la muestra en la defensa. También crea "Sede Central" (propietario:
 admin), "Sala de Reuniones A", "Cancha Techada" (08:00 a 20:00) y dos reservas de
 ejemplo. Son credenciales **solo de prueba**.
 
@@ -402,7 +402,8 @@ Job: <https://jenkins.frubilarz.cl/job/kleino/> (Multibranch Pipeline).
 - El stage **Seeds** corre `db:seed` y deja una clave aleatoria para
   `docente@kleino.cl` y `admin@kleino.cl`, impresa **una sola vez** en la consola
   del build (`CLAVE DEMO (docente y admin): ...`). La clave cambia en cada deploy,
-  así que el deploy final de la demo no se repite.
+  por eso el deploy final se hace una sola vez, al cierre, y recién después se
+  entrega la clave al docente.
 - Credenciales que Jenkins necesita para el deploy: `kleino-rails-master-key`
   (contenido de `config/master.key`) y `kleino-database-url` (`postgres://user:pass@host:5432`).
 
@@ -457,7 +458,8 @@ docker run -d -p 5173:80 --name kleino-frontend kleino-frontend
 
 ### Mejora arquitectónica
 
-Se extrajeron **query objects** (`Espacios::BuscarQuery`,
+Problema → situación inicial → solución → beneficios (PR #43). Se extrajeron
+**query objects** (`Espacios::BuscarQuery`,
 `Reservas::DisponibilidadQuery`, `Metricas::ResumenQuery`) para sacar de los
 controllers y del modelo las consultas de búsqueda, disponibilidad y agregación,
 y poder reutilizarlas desde la API, la web y el móvil. Detalle:
@@ -473,6 +475,11 @@ antes (`main@9aa5687`) y después (rama del PR #44), con 10 sedes, 300 espacios 
 |---|---|---|---|
 | `GET /reservas` paginado | 713 ms | 31 ms | −96 % |
 | `GET /espacios` con filtros y paginado | 77 ms | 24 ms | −69 % |
+
+El "antes" devuelve el listado completo y el "después" lo pagina (en
+`GET /espacios`, además filtra), así que la mejora se explica sobre todo por la
+paginación; los índices de la migración `20261205130000` aportan en el orden y
+los filtros (medición con `EXPLAIN ANALYZE` en `docs/performance.md`).
 
 Todas las corridas: 30/30 iteraciones, 0 fallos. Detalle y evidencia en
 [`docs/performance.md`](docs/performance.md) y
