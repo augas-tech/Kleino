@@ -22,7 +22,11 @@
 //   frontend 127.0.0.1:4105 -> https://kleino.frubilarz.cl
 // El backend recibe CORS_ORIGINS con el origen del frontend (config/initializers/cors.rb).
 pipeline {
-    agent any
+    agent {
+        node {
+            customWorkspace '/var/jenkins_home/workspace/kleino_production_v2'
+        }
+    }
 
     options {
         disableConcurrentBuilds()
