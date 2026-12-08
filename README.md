@@ -38,7 +38,8 @@ Verificado contra `main` al 07-12-2026 (cierre de la Tarea 3).
 | CI en GitHub Actions: lint, seguridad, tests y build (PR #39) | ✅ |
 | ESLint en web y móvil (PR #39) | ✅ |
 | Login web sincronizado con `AuthContext` (PR #38) | ✅ |
-| `production` al día con `main` | ✅ (deploy final de la Tarea 3) |
+| `production` desplegada | ✅ deploy #5 (Jenkins) sobre `b1dad57`; lo posterior es solo documentación |
+| Verificación contra producción (08-12-2026) | ✅ [`docs/evidencia/verificacion-produccion.txt`](docs/evidencia/verificacion-produccion.txt) |
 | Funcionalidades avanzadas (≥ 2) | ✅ Búsqueda, filtros y paginación (PR #44) + panel de métricas (PR #45) |
 | Mejora arquitectónica documentada | ✅ [`docs/arquitectura-mejora.md`](docs/arquitectura-mejora.md) |
 | Optimización de performance medida con Postman (`docs/postman/`) | ✅ 30 iteraciones antes/después ([`docs/performance.md`](docs/performance.md)) |

@@ -14,7 +14,7 @@ su evidencia en el repositorio y el comando para verificarla.
 | 5 | Autenticación correcta en API, web y móvil | ✅ | `app/controllers/concerns/authentication.rb`: cookie firmada `httponly`, `SameSite=Lax`, `secure` en producción, con vencimiento a 30 días. Móvil con token Bearer guardado en `expo-secure-store`. Sesiones vencen a los 30 días (`Session::DURACION` en `app/models/session.rb`). Contraseñas con `bcrypt`. Límite de 10 intentos cada 3 minutos en login, registro y recuperación de clave | Tests de vencimiento en `test/integration/endpoints_protegidos_test.rb` |
 | 6 | Autorización por rol o propietario | ✅ | Pundit en `app/policies/` con `verify_authorized` y denegación por defecto | `bin/rails test test/integration/roles_test.rb` |
 | 7 | Endpoints protegidos: ninguno sensible responde sin token válido | ✅ | `test/integration/endpoints_protegidos_test.rb` recorre todas las rutas declaradas y exige 401 sin sesión, salvo la lista cerrada de rutas públicas. Salida en `docs/evidencia/test-401.txt` | `bin/rails test test/integration/endpoints_protegidos_test.rb` |
-| 8 | HTTPS en producción | ✅ | `config/environments/production.rb` (`assume_ssl` y `force_ssl`), Nginx con Certbot. Evidencia: `docs/evidencia/https-api.txt`, `docs/evidencia/https-web.txt` y `docs/evidencia/http-redirige-api.txt` | `curl -sI https://apikleino.frubilarz.cl/health` |
+| 8 | HTTPS en producción | ✅ | `config/environments/production.rb` (`assume_ssl` y `force_ssl`), Nginx con Certbot. Evidencia: `docs/evidencia/https-api.txt`, `docs/evidencia/https-web.txt`, `docs/evidencia/http-redirige-api.txt` y `docs/evidencia/verificacion-produccion.txt` | `curl -sI https://apikleino.frubilarz.cl/health` |
 
 ## Rutas públicas por diseño
 
