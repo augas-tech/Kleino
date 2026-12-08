@@ -399,6 +399,10 @@ Job: <https://jenkins.frubilarz.cl/job/kleino/> (Multibranch Pipeline).
   de API y de web.
 - Solo en `production`: Backend Deploy → Health Check (espera hasta 180 s a
   `/health`) → Seeds → Frontend Deploy → Health Check.
+- Cada rama usa su propio workspace (`/var/jenkins_home/workspace/kleino_<rama>_v2`)
+  en el nodo integrado y los permisos se normalizan en un `finally`, aunque fallen
+  los tests: así el checkout del build siguiente nunca queda bloqueado por archivos
+  creados como `root`.
 - El stage **Seeds** corre `db:seed` y deja una clave aleatoria para
   `docente@kleino.cl` y `admin@kleino.cl`, impresa **una sola vez** en la consola
   del build (`CLAVE DEMO (docente y admin): ...`). La clave cambia en cada deploy,

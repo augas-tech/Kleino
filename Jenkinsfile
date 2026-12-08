@@ -28,12 +28,15 @@ pipeline {
     // Como el ejecutor es compartido y no se toca, el pipeline usa un workspace propio
     // por rama, que Jenkins crea limpio (`..._v2`).
     //
-    // `label` es obligatorio en `agent { node { ... } }`. Se usa una expresion OR con
-    // las etiquetas habituales del nodo integrado para no depender de la configuracion
-    // exacta de esta instalacion compartida.
+    // `label` es obligatorio en `agent { node { ... } }` y se fija al controlador
+    // integrado: este pipeline necesita Docker en el host y un workspace absoluto dentro
+    // de /var/jenkins_home, cosas que solo garantiza el nodo integrado (no un agente
+    // cualquiera de la instalacion compartida). `built-in` es la etiqueta del controlador
+    // desde Jenkins 2.307 y `master` la mantiene para versiones anteriores; ninguna otra
+    // maquina de la instalacion usa esas etiquetas.
     agent {
         node {
-            label 'built-in || master || Jenkins || linux || docker'
+            label 'built-in || master'
             customWorkspace "/var/jenkins_home/workspace/kleino_${(env.BRANCH_NAME ?: 'default').replaceAll(/[^A-Za-z0-9_.-]/, '-').toLowerCase()}_v2"
         }
     }
@@ -103,39 +106,44 @@ pipeline {
                 script {
                     // `-u root:root` hace falta para apt-get y bundle install. Para que root no
                     // escriba cache en el workspace (lo que rompe el checkout del build siguiente),
-                    // bootsnap se manda a /tmp del contenedor; el resto lo normaliza el post.
+                    // bootsnap se manda a /tmp del contenedor; el resto lo normaliza el `finally`.
                     docker.image(env.RUBY_IMAGE).inside("--network ${env.DOCKER_NETWORK} -u root:root -e BOOTSNAP_CACHE_DIR=/tmp/bootsnap -e TMPDIR=/tmp -v ${env.BUNDLE_VOLUME}:/usr/local/bundle") {
-                        stage('Install deps') {
-                            sh '''
-                                apt-get update -qq
-                                apt-get install -y -qq --no-install-recommends build-essential libpq-dev libvips git curl >/dev/null
-                                gem install bundler -v "$(tail -1 Gemfile.lock | tr -d ' ')" --no-document >/dev/null
-                                bundle config set --local without ""
-                                bundle install --jobs 4 --retry 3
-                            '''
-                        }
-                        stage('Lint') {
-                            sh 'bin/rubocop'
-                        }
-                        stage('Security') {
-                            sh 'bin/brakeman --no-pager'
-                            sh 'bin/bundler-audit'
-                        }
-                        stage('Test') {
-                            sh 'bin/rails db:test:prepare'
-                            sh 'bin/rails test'
-                        }
                         // El contenedor corre como root y deja archivos de root en el workspace
                         // (log/test.log, tmp/...). Si quedan asi, el checkout del build siguiente
                         // no puede limpiar el workspace ("Operation not permitted") y el pipeline
-                        // muere antes de compilar. Se devuelven al dueno del workspace (usuario
-                        // de Jenkins) desde dentro del propio contenedor, que ya lo tiene montado.
-                        stage('Normalizar permisos') {
-                            sh '''
-                                WORKSPACE_OWNER=$(stat -c '%u:%g' .)
-                                chown -R "$WORKSPACE_OWNER" . \
-                                  || echo "AVISO: no se pudo normalizar la propiedad del workspace"
-                            '''
+                        // muere antes de compilar. Por eso la normalizacion va en un `finally`:
+                        // se ejecuta aunque un test, RuboCop o Brakeman fallen y corten la etapa.
+                        try {
+                            stage('Install deps') {
+                                sh '''
+                                    apt-get update -qq
+                                    apt-get install -y -qq --no-install-recommends build-essential libpq-dev libvips git curl >/dev/null
+                                    gem install bundler -v "$(tail -1 Gemfile.lock | tr -d ' ')" --no-document >/dev/null
+                                    bundle config set --local without ""
+                                    bundle install --jobs 4 --retry 3
+                                '''
+                            }
+                            stage('Lint') {
+                                sh 'bin/rubocop'
+                            }
+                            stage('Security') {
+                                sh 'bin/brakeman --no-pager'
+                                sh 'bin/bundler-audit'
+                            }
+                            stage('Test') {
+                                sh 'bin/rails db:test:prepare'
+                                sh 'bin/rails test'
+                            }
+                        } finally {
+                            // Se devuelven al dueno del workspace (usuario de Jenkins) desde
+                            // dentro del propio contenedor, que ya lo tiene montado.
+                            stage('Normalizar permisos') {
+                                sh '''
+                                    WORKSPACE_OWNER=$(stat -c '%u:%g' .)
+                                    chown -R "$WORKSPACE_OWNER" . \
+                                      || echo "AVISO: no se pudo normalizar la propiedad del workspace"
+                                '''
+                            }
                         }
                     }
                 }
