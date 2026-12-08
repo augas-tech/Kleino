@@ -1,0 +1,82 @@
+Verificacion de produccion - Kleino (Tarea 3)
+==============================================
+
+Fecha: 2026-12-08 02:55 UTC (2026-12-07 23:55 America/Santiago)
+Commit desplegado: b1dad57 (merge del PR #52)
+Jenkins: job "kleino / production" build #5 -> Finished: SUCCESS
+
+Servicios:
+  API  https://apikleino.frubilarz.cl
+  Web  https://kleino.frubilarz.cl
+
+La clave demo no se versiona: se imprime una sola vez en el stage
+"Backend: Seeds" del build y se rota en cada deploy (docs/seguridad.md).
+
+
+== Web (SPA servida por Nginx) ==
+
+$ curl -sS -D - -o /dev/null https://kleino.frubilarz.cl/
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Date: Tue, 08 Dec 2026 02:56:07 GMT
+Content-Type: text/html
+Content-Length: 742
+Connection: keep-alive
+Last-Modified: Mon, 07 Dec 2026 04:43:44 GMT
+ETag: "6b163980-2e6"
+Cache-Control: no-cache
+Accept-Ranges: bytes
+
+
+$ curl -s https://kleino.frubilarz.cl/ | grep -c '<div id="root">'
+1
+
+== API: estado y autenticacion ==
+
+$ curl -s -o /dev/null -w '%{http_code}' https://apikleino.frubilarz.cl/health
+200
+
+$ curl -s -o /dev/null -w '%{http_code}' https://apikleino.frubilarz.cl/espacios   # sin sesion
+401
+
+$ curl -s -o /dev/null -w '%{http_code}' https://apikleino.frubilarz.cl/metricas   # sin sesion
+401
+
+== Roles y autorizacion (Pundit) ==
+# La clave sale del stage "Backend: Seeds" del build #5.
+
+$ curl -s -c /tmp/admin.cookies -o /dev/null -w '%{http_code}' -X POST https://apikleino.frubilarz.cl/session -H 'Content-Type: application/json' -d '{"email_address":"admin@kleino.cl","password":"<clave demo>"}'
+201
+
+$ curl -s -b /tmp/admin.cookies -o /dev/null -w '%{http_code}' https://apikleino.frubilarz.cl/metricas   # sesion admin
+200
+
+$ curl -s -c /tmp/docente.cookies -o /dev/null -w '%{http_code}' -X POST https://apikleino.frubilarz.cl/session -H 'Content-Type: application/json' -d '{"email_address":"docente@kleino.cl","password":"<clave demo>"}'
+201
+
+$ curl -s -b /tmp/docente.cookies -o /dev/null -w '%{http_code}' https://apikleino.frubilarz.cl/metricas   # sesion docente
+403
+
+$ curl -s -o /dev/null -w '%{http_code}' -X POST https://apikleino.frubilarz.cl/session -H 'Content-Type: application/json' -d '{"email_address":"docente@kleino.cl","password":"<clave demo anterior>"}'   # rotada en el deploy #5
+401
+
+
+== Busqueda, filtros y paginacion (PR #44) ==
+
+$ curl -s -b /tmp/admin.cookies -D - -o /dev/null "https://apikleino.frubilarz.cl/espacios?page=1&per_page=5"
+HTTP/1.1 200 OK
+X-Page: 1
+X-Per-Page: 5
+X-Total-Count: 2
+
+$ curl -s -b /tmp/admin.cookies -o /dev/null -w '%{http_code}' "https://apikleino.frubilarz.cl/espacios?q=cancha"
+200
+
+$ curl -s -b /tmp/admin.cookies -o /dev/null -w '%{http_code}' "https://apikleino.frubilarz.cl/espacios?tipo=cancha&capacidad_min=8"
+200
+
+
+== Panel de metricas (PR #45): respuesta real ==
+
+$ curl -s -b /tmp/admin.cookies "https://apikleino.frubilarz.cl/metricas"
+{"desde":"2026-12-01","hasta":"2026-12-31","dias":31,"totales":{"sedes":1,"espacios":2,"reservas":2,"canceladas":0,"horas_reservadas":2.0},"reservas_por_estado":{"pendiente":1,"aprobada":1,"rechazada":0,"cancelada":0,"completada":0},"top_espacios":[{"espacio_id":1,"nombre":"Sala de Reuniones A","sede":"Sede Central","reservas":2}],"ocupacion_por_sede":[{"sede_id":1,"nombre":"Sede Central","espacios":2,"reservas":2,"horas_reservadas":2.0,"horas_disponibles":744.0,"ocupacion":0.0027}]}
