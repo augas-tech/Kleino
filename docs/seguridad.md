@@ -7,7 +7,7 @@ su evidencia en el repositorio y el comando para verificarla.
 
 | # | Punto de la pauta | Estado | Evidencia | Cómo verificarlo |
 |---|---|---|---|---|
-| 1 | Sin secretos en el repo, incluido el historial | ✅ | `docs/evidencia/gitleaks.json` (escaneo de todo el historial y todas las ramas). Job "Seguridad - secretos (Gitleaks)" en `.github/workflows/ci.yml`. `.gitignore` ignora `/.env*` y `config/master.key`. `config/credentials.yml.enc` va cifrado. `db/seeds.rb` no contiene claves | `gitleaks detect --source . --log-opts="--all" --redact` debe terminar con "no leaks found" |
+| 1 | Sin secretos en el repo, incluido el historial | ⚠️ | `docs/evidencia/gitleaks.json` (escaneo de todo el historial y todas las ramas). Job "Seguridad - secretos (Gitleaks)" en `.github/workflows/ci.yml`. `.gitignore` ignora `/.env*` y `config/master.key`. `config/credentials.yml.enc` va cifrado. `db/seeds.rb` no contiene claves | `gitleaks detect --source . --log-opts="--all" --redact` debe terminar con "no leaks found" |
 | 2 | `.env` fuera de Git y `.env.example` documentado | ✅ | `.env.example` (API), `frontend/.env.example`, `mobile/.env.example` | `git check-ignore -v .env` muestra la regla de `.gitignore` |
 | 3 | Configuración por variables de entorno o credentials | ✅ | `config/database.yml` (`DATABASE_URL`, `KLEINO_DATABASE_PASSWORD`), `config/initializers/cors.rb` (`CORS_ORIGINS`), `db/seeds.rb` (`KLEINO_SEED_PASSWORD`), `lib/tasks/volumen.rake` (`KLEINO_VOLUMEN_PASSWORD`), `RAILS_MASTER_KEY` | `grep -rn "ENV\[" config db lib` |
 | 4 | Validación de datos del usuario | ✅ | Strong parameters (`params.permit`) en cada controller, validaciones en los modelos y CHECK constraints en `db/schema.rb` | `grep -rn "permit" app/controllers` |
@@ -15,6 +15,8 @@ su evidencia en el repositorio y el comando para verificarla.
 | 6 | Autorización por rol o propietario | ✅ | Pundit en `app/policies/` con `verify_authorized` y denegación por defecto | `bin/rails test test/integration/roles_test.rb` |
 | 7 | Endpoints protegidos: ninguno sensible responde sin token válido | ✅ | `test/integration/endpoints_protegidos_test.rb` recorre todas las rutas declaradas y exige 401 sin sesión, salvo la lista cerrada de rutas públicas. Salida en `docs/evidencia/test-401.txt` | `bin/rails test test/integration/endpoints_protegidos_test.rb` |
 | 8 | HTTPS en producción | ✅ | `config/environments/production.rb` (`assume_ssl` y `force_ssl`), Nginx con Certbot. Evidencia: `docs/evidencia/https-api.txt`, `docs/evidencia/https-web.txt`, `docs/evidencia/http-redirige-api.txt` y `docs/evidencia/verificacion-produccion.txt` | `curl -sI https://apikleino.frubilarz.cl/health` |
+
+> **Nota sobre el historial:** el árbol actual y `db/seeds.rb` no contienen claves, y Gitleaks escanea todo el historial sin leaks. En commits antiguos permanece una clave demo simple que Gitleaks no clasifica como secreto; ya fue rotada en producción y responde 401. No se reescribe el historial para no romper los PR ni su evidencia de revisión (ver "Decisiones y riesgos aceptados").
 
 ## Rutas públicas por diseño
 
