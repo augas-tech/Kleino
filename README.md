@@ -398,16 +398,17 @@ Job: <https://jenkins.frubilarz.cl/job/kleino/> (Multibranch Pipeline).
   Install deps → RuboCop → Brakeman + bundler-audit → tests → build de imagen
   de API y de web.
 - Solo en `production`: Backend Deploy → Health Check (espera hasta 180 s a
-  `/health`) → Seeds → Frontend Deploy → Health Check.
+  `/health`) → Frontend Deploy → Health Check → Seeds. El orden deja la web y la
+  API arriba aunque la siembra falle.
 - Cada rama usa su propio workspace (`/var/jenkins_home/workspace/kleino_<rama>_v2`)
   en el nodo integrado y los permisos se normalizan en un `finally`, aunque fallen
   los tests: así el checkout del build siguiente nunca queda bloqueado por archivos
   creados como `root`.
-- El stage **Seeds** corre `db:seed` y deja una clave aleatoria para
-  `docente@kleino.cl` y `admin@kleino.cl`, impresa **una sola vez** en la consola
-  del build (`CLAVE DEMO (docente y admin): ...`). La clave cambia en cada deploy,
-  por eso el deploy final se hace una sola vez, al cierre, y recién después se
-  entrega la clave al docente.
+- El stage **Seeds** corre `db:seed` y luego rota la clave de `docente@kleino.cl` y
+  `admin@kleino.cl`, imprimiéndola **una sola vez** en la consola del build
+  (`CLAVE DEMO (docente y admin): ...`). La clave cambia en cada deploy, por eso el
+  deploy final se hace una sola vez, al cierre, y recién después se entrega la clave
+  al docente.
 - Credenciales que Jenkins necesita para el deploy: `kleino-rails-master-key`
   (contenido de `config/master.key`) y `kleino-database-url` (`postgres://user:pass@host:5432`).
 

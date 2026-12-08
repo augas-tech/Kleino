@@ -13,6 +13,7 @@
 //   (solo rama `production`)
 //   -> Backend: Deploy -> Backend: Health Check (el entrypoint migra al arrancar)
 //   -> Frontend: Deploy -> Frontend: Health Check
+//   -> Backend: Seeds (crea/rota la clave demo y la imprime una vez)
 //
 // Nada se despliega si falla la CI/build de cualquiera de los dos.
 //
@@ -229,22 +230,6 @@ pipeline {
             }
         }
 
-        // Siembra los usuarios de prueba en produccion y deja una clave conocida
-        // para la demo. db:seed es idempotente (find_or_create_by).
-        // Como el usuario de Jenkins no puede crear credenciales, la clave se
-        // genera aca y se imprime UNA vez en la consola del build; el equipo la
-        // usa para entrar como docente/admin. Si mas adelante se crea la
-        // credencial `kleino-seed-password`, conviene usarla en vez de imprimirla.
-        stage('Backend: Seeds') {
-            when { branch 'production' }
-            steps {
-                sh '''
-                    docker exec "$APP_NAME" ./bin/rails db:seed
-                    docker exec "$APP_NAME" ./bin/rails runner "clave = SecureRandom.alphanumeric(16); %w[docente@kleino.cl admin@kleino.cl].each { |email| u = User.find_by(email_address: email); u.update!(password: clave, password_confirmation: clave) if u }; puts \"CLAVE DEMO (docente y admin): #{clave}\""
-                '''
-            }
-        }
-
         stage('Frontend: Deploy') {
             when { branch 'production' }
             steps {
@@ -277,6 +262,26 @@ pipeline {
                     docker exec "$FRONTEND_APP_NAME" wget -qO- http://127.0.0.1/ | grep -q '<div id="root">'
                     curl -fsS -o /dev/null "$FRONTEND_PUBLIC_URL/" && echo "$FRONTEND_PUBLIC_URL OK" \
                       || echo "AVISO: $FRONTEND_PUBLIC_URL no responde; revisar Nginx/Certbot en el servidor"
+                '''
+            }
+        }
+
+        // Siembra los usuarios de prueba en produccion y deja una clave conocida
+        // para la demo. db:seed es idempotente (find_or_create_by) y en deploys
+        // posteriores no imprime la clave porque los usuarios ya existen, asi que
+        // el `runner` la rota y la imprime UNA vez en la consola del build.
+        // Va despues de los deploys: si falla, la web y la API ya quedaron arriba
+        // y la clave anterior sigue vigente.
+        //
+        // El codigo Ruby va entre comillas SIMPLES para el shell, asi el shell no
+        // interpreta `(`, `|` ni `#{}`. Con comillas dobles el runner moria con
+        // `Syntax error: "(" unexpected` (Groovy consume los escapes \").
+        stage('Backend: Seeds') {
+            when { branch 'production' }
+            steps {
+                sh '''
+                    docker exec "$APP_NAME" ./bin/rails db:seed
+                    docker exec "$APP_NAME" ./bin/rails runner 'clave = SecureRandom.alphanumeric(16); emails = %w[docente@kleino.cl admin@kleino.cl]; faltan = emails.reject { |e| User.exists?(email_address: e) }; abort("Faltan usuarios de prueba: #{faltan.join(", ")}") if faltan.any?; emails.each { |e| u = User.find_by!(email_address: e); u.update!(password: clave, password_confirmation: clave) }; puts "CLAVE DEMO (docente y admin): #{clave}"'
                 '''
             }
         }
